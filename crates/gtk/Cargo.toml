@@ -1,0 +1,19 @@
+[package]
+name = "argvus-backup-gtk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description = "GTK 4 window and quick overlay of ARGVUS Backup"
+repository.workspace = true
+
+[lib]
+name = "argvus_backup_gtk"
+path = "src/lib.rs"
+
+[dependencies]
+argvus-backup-core.workspace = true
+argvus-theme-selector.workspace = true
+gtk.workspace = true
+log.workspace = true

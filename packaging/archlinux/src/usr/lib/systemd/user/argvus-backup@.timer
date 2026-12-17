@@ -1,0 +1,14 @@
+[Unit]
+Description=ARGVUS Backup: schedule of the preset %i
+Documentation=file:///usr/share/doc/argvus-backup/README.md
+
+[Timer]
+# ARGVUS Backup replaces this expression with the preset's schedule in
+# $XDG_CONFIG_HOME/systemd/user/argvus-backup@<preset>.timer.d/schedule.conf.
+OnCalendar=daily
+# A backup missed while the computer was off runs at the next start.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

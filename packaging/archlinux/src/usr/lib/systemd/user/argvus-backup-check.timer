@@ -1,0 +1,12 @@
+[Unit]
+Description=ARGVUS Backup: check for overdue backups
+Documentation=file:///usr/share/doc/argvus-backup/README.md
+
+[Timer]
+# Enabled by ARGVUS Backup while at least one preset is scheduled.
+OnStartupSec=10min
+OnUnitActiveSec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

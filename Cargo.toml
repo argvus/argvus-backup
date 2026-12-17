@@ -1,0 +1,57 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/core",
+  "crates/gtk",
+  "crates/main",
+  "crates/tui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+rust-version = "1.100.1"
+authors = ["ARGVUS"]
+repository = "https://github.com/argvus/argvus-backup"
+description = "ARGVUS Backup: backups of your files with restic, with GTK 4 and terminal interfaces"
+
+[workspace.dependencies]
+argvus-backup-core = { version = "0.1.0", path = "crates/core" }
+argvus-backup-gtk = { version = "0.1.0", path = "crates/gtk" }
+argvus-backup-tui = { version = "0.1.0", path = "crates/tui" }
+# Shared ARGVUS crates, read from the `argvus` workspace next to this repository.
+# They are the only entries that point outside this repository: when the crates
+# are published, each line changes to a `version = "…"` requirement.
+argvus-i18n = { package = "argvus-i18n-core", path = "../argvus/crates/argvus-i18n-core" }
+argvus-theme = { path = "../argvus/crates/argvus-theme" }
+argvus-theme-selector = { path = "../argvus/crates/argvus-theme-selector" }
+argvus-tui = { path = "../argvus/crates/argvus-tui" }
+# Versions follow the `argvus` workspace and ARGVUS TODO, so the ecosystem
+# builds one copy of each.
+assert_cmd = "2"
+chrono = { version = "0.4.42", default-features = false, features = ["clock", "serde", "std"] }
+clap = { version = "4.5", features = ["derive"] }
+crossterm = "0.29"
+env_logger = "0.11.8"
+gtk = { package = "gtk4", version = "0.11.4", features = ["v4_12"] }
+# flock(2) for the repository lock, kill(2) to interrupt restic, statvfs(3).
+libc = "0.2"
+log = "0.4.28"
+# Desktop notifications for failed, incomplete and overdue backups.
+notify-rust = "4.18"
+ratatui = "0.30.2"
+# Repository passwords live in the Secret Service; the blocking API keeps the
+# core synchronous. Same runtime and crypto features as ARGVUS Connect.
+secret-service = { version = "5.2", default-features = false, features = ["rt-async-io-crypto-rust"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+toml = "0.8"
+walkdir = "2.5"
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1

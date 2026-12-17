@@ -1,0 +1,16 @@
+/target
+/tmp
+/build
+/dist
+TODO.txt
+.DS_Store
+*.zst
+*.tar.gz
+*.sig
+.release/
+packages-repo/
+packaging/archlinux/pkgbuilds/remote/src/
+packaging/archlinux/pkgbuilds/remote/pkg/
+packaging/archlinux/pkgbuilds/local/src/
+packaging/archlinux/pkgbuilds/local/pkg/
+packaging/archlinux/pkgbuilds/local/PKGBUILD.local

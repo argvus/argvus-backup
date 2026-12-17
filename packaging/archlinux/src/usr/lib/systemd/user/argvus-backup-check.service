@@ -1,0 +1,7 @@
+[Unit]
+Description=ARGVUS Backup: warn about overdue backups
+Documentation=file:///usr/share/doc/argvus-backup/README.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/argvus/commands/backup status --notify

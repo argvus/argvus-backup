@@ -1,0 +1,99 @@
+# Maintainer: William C. Canin
+pkgname=argvus-backup
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="ARGVUS Backup: back up and restore your files with restic, with a GTK window and a TUI"
+arch=('x86_64')
+url="https://github.com/argvus/argvus-backup"
+license=('GPL-3.0-only')
+# Independent of the desktop: ARGVUS only adds its theme, language and the
+# `argvus backup` command. restic does the backup, encryption and
+# deduplication; the repository password lives in the Secret Service (D-Bus).
+depends=(
+  'dbus'
+  'gcc-libs'
+  'glib2'
+  'glibc'
+  'gtk4'
+  'gtk4-layer-shell'
+  'hicolor-icon-theme'
+  'restic'
+)
+optdepends=(
+  'argvus: ARGVUS theme and language, the argvus backup command and the TUI outside a terminal'
+  'openssh: SFTP destinations'
+  'gnome-keyring: Secret Service provider that keeps the repository passwords'
+  'kwallet: Secret Service provider that keeps the repository passwords'
+)
+makedepends=('cargo' 'pkgconf')
+options=('!debug')
+source=("${pkgname}-${pkgver}.tar.gz")
+sha256sums=()
+
+_source_dir() {
+  find "${srcdir}" -mindepth 1 -maxdepth 1 -type d -print -quit
+}
+
+_cargo_target_dir() {
+  printf '%s\n' "${CARGO_TARGET_DIR:-"${srcdir}/target"}"
+}
+
+# The workspace reads shared crates from the `argvus` checkout beside it
+# (`../argvus/crates`), so Cargo always runs from the local checkout.
+_cargo_root() {
+  printf '%s\n' "${ARGVUS_LOCAL_CARGO_ROOT:-$(_source_dir)}"
+}
+
+# The shared crates sit outside srcdir; remapping the folder that holds both
+# checkouts keeps the developer's paths out of the binary.
+_remap_sources() {
+  local parent
+  parent="$(cd "$(_cargo_root)/.." && pwd)" || return 1
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${parent}=."
+}
+
+build() {
+  cd "$(_cargo_root)" || return 1
+  [[ -f ../argvus/Cargo.toml ]] || {
+    printf '%s\n' 'the argvus workspace sources are required beside argvus-backup' >&2
+    return 1
+  }
+  local cargo_target_dir
+  cargo_target_dir="$(_cargo_target_dir)"
+  export CARGO_TARGET_DIR="$cargo_target_dir"
+  _remap_sources || return 1
+  cargo build --workspace --release --locked
+}
+
+check() {
+  cd "$(_cargo_root)" || return 1
+  local cargo_target_dir
+  cargo_target_dir="$(_cargo_target_dir)"
+  export CARGO_TARGET_DIR="$cargo_target_dir"
+  _remap_sources || return 1
+  # The tests use temporary folders only; none touches the HOME.
+  cargo test --workspace --release --locked
+  "${cargo_target_dir}/release/${pkgname}" --help >/dev/null
+}
+
+package() {
+  cd "$(_source_dir)" || return 1
+  local cargo_target_dir
+  cargo_target_dir="$(_cargo_target_dir)"
+
+  # The ARGVUS dispatcher finds the command here for `argvus backup`; the
+  # link keeps `argvus-backup` working on systems without ARGVUS.
+  install -Dm755 "${cargo_target_dir}/release/${pkgname}" "${pkgdir}/usr/lib/argvus/commands/backup"
+  install -dm755 "${pkgdir}/usr/bin"
+  ln -s ../lib/argvus/commands/backup "${pkgdir}/usr/bin/${pkgname}"
+
+  # Desktop entry, icons, systemd user units and i18n catalogs. Nothing is
+  # written to the HOME: a timer is enabled only when a preset is scheduled.
+  (
+    cd packaging/archlinux/src || exit 1
+    find usr -type f ! -name .gitkeep -exec install -Dm644 '{}' "${pkgdir}/{}" ';'
+  )
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+
+  install -Dm644 "LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

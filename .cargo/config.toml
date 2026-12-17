@@ -1,0 +1,6 @@
+# Processes started by cargo (`cargo test`, `cargo run`) read the Backup i18n
+# catalogs of this tree instead of the installed ones in /usr/share/argvus/i18n,
+# so tests and new keys work before the package is installed. An
+# ARGVUS_I18N_DIR already set in the environment wins.
+[env]
+ARGVUS_I18N_DIR = { value = "packaging/archlinux/src/usr/share/argvus/i18n", relative = true }

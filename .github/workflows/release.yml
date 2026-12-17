@@ -1,0 +1,188 @@
+name: Arch Linux Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to rebuild and publish (for example v0.1.0)
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and release Arch Linux package
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.checksums.outputs.artifact }}
+    container: archlinux:base-devel
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Install packaging tools
+        run: |
+          # makepkg runs with --nodeps below; gtk4 and gtk4-layer-shell are needed to link the window.
+          pacman -Syu --noconfirm --needed cargo git gtk4 gtk4-layer-shell namcap pacman-contrib shellcheck sudo
+
+      - name: Checkout argvus workspace
+        uses: actions/checkout@v7
+        with:
+          repository: argvus/argvus
+          path: argvus-src
+          persist-credentials: false
+
+      - name: Link argvus beside the package
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Cargo.toml reaches the shared crates through ../argvus/crates.
+          ln -s "$GITHUB_WORKSPACE/argvus-src" "$GITHUB_WORKSPACE/../argvus"
+
+      - name: Prepare build user
+        run: |
+          useradd --create-home --shell /bin/bash builder
+          printf 'builder ALL=(ALL) NOPASSWD: ALL\n' >/etc/sudoers.d/builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+
+      # Runs on the untouched checkout (the version step below changes the remote
+      # PKGBUILD only) and as builder, because makepkg refuses to run as root.
+      - name: Validate repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -u builder env HOME=/home/builder make validate
+
+      - name: Prepare PKGBUILD version
+        id: version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          version="${RELEASE_TAG#v}"
+          if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+)*([._+-][A-Za-z0-9]+)*$ ]]; then
+            echo "Unsupported version tag: ${RELEASE_TAG}" >&2
+            exit 1
+          fi
+
+          if grep -qE '^url=""|^url=$' "packaging/archlinux/pkgbuilds/remote/PKGBUILD"; then
+            echo "::error::url is not set in packaging/archlinux/pkgbuilds/remote/PKGBUILD (required to fetch the tag source archive)."
+            exit 1
+          fi
+
+          if [[ "$version" =~ ^0\.0\.0($|[._+-]) ]]; then
+            echo "::error::0.0.0 is a development version and is never released." >&2
+            exit 1
+          fi
+
+          sed -i "s/^pkgver=.*/pkgver=${version}/" "packaging/archlinux/pkgbuilds/remote/PKGBUILD"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          # makepkg runs with --nodeps because ARGVUS packages cannot be installed
+          # during a release, so the other build requirements are installed here.
+          cd "packaging/archlinux/pkgbuilds/remote"
+          srcinfo="$(sudo -u builder makepkg --printsrcinfo)"
+          mapfile -t deps < <(awk -F' = ' '$1 ~ /^\t(make|check)depends(_x86_64)?$/ {print $2}' <<<"$srcinfo" |
+            sed -E '/^argvus($|[-<>=])/d' | sort -u)
+          if (( ${#deps[@]} )); then
+            pacman -S --noconfirm --needed "${deps[@]}"
+          fi
+
+      - name: Build package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          sudo -u builder env GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash -lc 'cd "$GITHUB_WORKSPACE/packaging/archlinux/pkgbuilds/remote" && updpkgsums'
+
+          sudo -u builder env GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash -lc 'cd "$GITHUB_WORKSPACE/packaging/archlinux/pkgbuilds/remote" && makepkg --nodeps --noconfirm --needed --cleanbuild --clean --check'
+
+          pkg_file="$(find "packaging/archlinux/pkgbuilds/remote" -maxdepth 1 -type f -name '*.pkg.tar.zst' -print -quit)"
+          if [[ -z "$pkg_file" ]]; then
+            echo "Package file was not created." >&2
+            exit 1
+          fi
+
+          {
+            echo "pkg_file=${pkg_file}"
+            echo "pkg_name=$(basename "$pkg_file")"
+          } >> "$GITHUB_ENV"
+
+      - name: Lint package with namcap
+        shell: bash
+        run: |
+          sudo -u builder namcap "${pkg_file}"
+
+      - name: Write checksums
+        id: checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$(dirname "$pkg_file")"
+          sha256sum "$pkg_name" > SHA256SUMS
+          echo "sums_file=$(dirname "$pkg_file")/SHA256SUMS" >> "$GITHUB_ENV"
+          echo "artifact=${pkg_name}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload temporary package artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.pkg_name }}
+          path: |
+            ${{ env.pkg_file }}
+            ${{ env.sums_file }}
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    name: Publish to packages.orbitbits.com
+    needs: package
+    runs-on: ubuntu-latest
+    permissions: {}
+
+    steps:
+      # orbitbits/packaging downloads the artifact of this run, then validates,
+      # signs and publishes it. No signing key is needed here.
+      - name: Request publication
+        env:
+          GH_TOKEN: ${{ secrets.ORBITBITS_PACKAGING_TOKEN }}
+          ARTIFACT: ${{ needs.package.outputs.artifact }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The ORBITBITS_PACKAGING_TOKEN secret is not set"
+            exit 1
+          fi
+          gh api repos/orbitbits/packaging/dispatches \
+            -f event_type=publish-package \
+            -f 'client_payload[package_type]=arch' \
+            -f "client_payload[source_repository]=${GITHUB_REPOSITORY}" \
+            -f "client_payload[run_id]=${GITHUB_RUN_ID}" \
+            -f "client_payload[artifact_pattern]=${ARTIFACT}"

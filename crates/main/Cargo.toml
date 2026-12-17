@@ -1,0 +1,29 @@
+[package]
+name = "argvus-backup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+
+[[bin]]
+name = "argvus-backup"
+path = "src/main.rs"
+
+[dependencies]
+argvus-backup-core.workspace = true
+argvus-backup-gtk.workspace = true
+argvus-backup-tui.workspace = true
+clap.workspace = true
+env_logger.workspace = true
+libc.workspace = true
+log.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+assert_cmd.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

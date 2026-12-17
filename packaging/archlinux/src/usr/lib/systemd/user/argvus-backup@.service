@@ -1,0 +1,12 @@
+[Unit]
+Description=ARGVUS Backup: scheduled backup of the preset %i
+Documentation=file:///usr/share/doc/argvus-backup/README.md
+
+[Service]
+Type=oneshot
+# The repository password is read from the Secret Service by the program;
+# it never appears on this command line.
+ExecStart=/usr/lib/argvus/commands/backup run %i --scheduled
+# A backup must not slow the session down.
+Nice=10
+IOSchedulingClass=idle
