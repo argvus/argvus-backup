@@ -192,6 +192,10 @@ Ohne Option wählt `argvus-backup` die Oberfläche in dieser Reihenfolge:
 
 Mit installiertem ARGVUS wird die Wahl mit der Systemsteuerung geteilt, und die Seite **Einstellungen** zeigt das an. Im schwebenden Fenstermodus von ARGVUS öffnet sich das Fenster statt der Terminal-Oberfläche. Wird die Terminal-Oberfläche außerhalb eines Terminals gestartet, etwa aus dem Anwendungsmenü, öffnet ARGVUS Backup dafür ein Terminalfenster über `argvus tui-terminal`; das braucht das Paket `argvus`.
 
+### Ein Fenster
+
+Jede Oberfläche öffnet sich nur einmal. Ist das Fenster bereits offen, holt ein erneuter Start (`argvus-backup` oder `argvus-backup --gui`) dieses Fenster nach vorn, und Hyprland wechselt zu dem Arbeitsbereich, in dem es liegt. Bei der Terminal-Oberfläche ist es genauso, wenn ihr Terminalfenster schon offen ist. Eine Startsperre in `$XDG_RUNTIME_DIR` verhindert außerdem, dass zwei schnelle Starts zwei Terminalfenster öffnen. Außerhalb von Hyprland kann ARGVUS ein offenes Fenster nicht finden oder fokussieren: Das Fenster verlässt sich dann auf GApplication, das das offene Fenster nach vorn holt, und die Sperre gilt nur für den Moment, in dem das Terminalfenster startet. Eine Terminal-Oberfläche, die in einem bereits vorhandenen Terminal gestartet wird, läuft immer dort. Das Schnell-Overlay hat eine eigene Kennung und ist davon nicht betroffen.
+
 ## Einstellungen
 
 Öffne **Einstellungen** über ihre Seite im Fenster oder in der Terminal-Oberfläche. Die Einstellungen werden nur gespeichert, wenn du sie speicherst, in `config.toml`:
@@ -214,6 +218,7 @@ Die Seite zeigt außerdem die Ordner der Profile und des Verlaufs.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          Zeitplan eines Profils, wenn es geplant ist
 $XDG_RUNTIME_DIR/argvus-backup/          Sperren der Repositorys (ohne XDG_RUNTIME_DIR im Statusordner)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  Startsperre des Terminalfensters (ohne XDG_RUNTIME_DIR in /tmp)
 ```
 
 Das Repository selbst liegt dort, wo du es gewählt hast: in einem Ordner, auf einer externen Festplatte oder auf einem Server. Deine Sicherungen liegen dort, nicht in diesen Ordnern.

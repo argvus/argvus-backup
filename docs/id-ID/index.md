@@ -192,6 +192,10 @@ Tanpa opsi, `argvus-backup` memilih antarmuka dengan urutan berikut:
 
 Jika ARGVUS terpasang, pilihan dibagi dengan Pusat Kendali, dan halaman **Pengaturan** menyatakannya. Jika ARGVUS berada dalam mode jendela mengambang, jendela dibuka menggantikan antarmuka terminal. Saat antarmuka terminal dijalankan di luar terminal, misalnya dari menu aplikasi, ARGVUS Backup membuka jendela terminal untuknya melalui `argvus tui-terminal`; ini membutuhkan paket `argvus`.
 
+### Satu jendela
+
+Setiap antarmuka hanya dibuka sekali. Jika jendela sudah terbuka, menjalankannya lagi (`argvus-backup` atau `argvus-backup --gui`) memfokuskan jendela itu, dan Hyprland berpindah ke ruang kerja tempat jendela tersebut berada. Antarmuka terminal bekerja dengan cara yang sama saat jendela terminalnya sudah terbuka. Kunci mulai di `$XDG_RUNTIME_DIR` juga mencegah dua peluncuran cepat membuka dua jendela terminal. Di luar Hyprland, ARGVUS tidak dapat menemukan atau memfokuskan jendela yang terbuka: jendela kemudian mengandalkan GApplication, yang memunculkan jendela yang sudah terbuka, dan kunci hanya mencakup saat jendela terminal dimulai. Antarmuka terminal yang dijalankan di dalam terminal yang sudah ada selalu berjalan di terminal itu. Overlay cepat memiliki identitas sendiri dan tidak terpengaruh.
+
 ## Pengaturan
 
 Buka **Pengaturan** dari halamannya di jendela atau antarmuka terminal. Pengaturan hanya disimpan ke `config.toml` saat Anda menyimpannya:
@@ -214,6 +218,7 @@ Halaman ini juga menampilkan folder profil dan riwayat.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          jadwal sebuah profil, jika profil itu terjadwal
 $XDG_RUNTIME_DIR/argvus-backup/          kunci repositori (tanpa XDG_RUNTIME_DIR, di folder state)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  kunci mulai jendela terminal (tanpa XDG_RUNTIME_DIR, di /tmp)
 ```
 
 Repositori itu sendiri berada di tempat yang Anda pilih: folder, disk eksternal, atau server. Cadangan Anda disimpan di sana, bukan di folder-folder ini.

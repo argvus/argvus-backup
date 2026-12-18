@@ -192,6 +192,10 @@ Sans option, `argvus-backup` choisit l'interface dans cet ordre :
 
 Avec ARGVUS installé, le choix est partagé avec le Centre de contrôle, et la page **Réglages** l'indique. Avec ARGVUS en mode fenêtres flottantes, la fenêtre s'ouvre à la place de l'interface terminal. Lorsque l'interface terminal est lancée hors d'un terminal, par exemple depuis le menu des applications, ARGVUS Backup ouvre pour elle une fenêtre de terminal via `argvus tui-terminal` ; cela nécessite le paquet `argvus`.
 
+### Une seule fenêtre
+
+Chaque interface ne s'ouvre qu'une fois. Si la fenêtre est déjà ouverte, la relancer (`argvus-backup` ou `argvus-backup --gui`) donne le focus à cette fenêtre, et Hyprland passe à l'espace de travail où elle se trouve. L'interface terminal fonctionne de la même façon lorsque sa fenêtre de terminal est déjà ouverte. Un verrou de lancement dans `$XDG_RUNTIME_DIR` empêche aussi deux lancements rapprochés d'ouvrir deux fenêtres de terminal. Hors de Hyprland, ARGVUS ne peut ni trouver ni mettre au premier plan une fenêtre ouverte : la fenêtre s'appuie alors sur GApplication, qui fait remonter celle qui est ouverte, et le verrou ne couvre que le moment où la fenêtre de terminal démarre. Une interface terminal lancée dans un terminal déjà ouvert s'exécute toujours dans ce terminal. La superposition rapide garde sa propre identité et n'est pas concernée.
+
 ## Réglages
 
 Ouvrez **Réglages** depuis sa page dans la fenêtre ou dans l'interface terminal. Les réglages ne sont enregistrés dans `config.toml` que lorsque vous les enregistrez :
@@ -214,6 +218,7 @@ La page affiche aussi les dossiers des profils et de l'historique.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          planification d'un profil, s'il est planifié
 $XDG_RUNTIME_DIR/argvus-backup/          verrous des dépôts (sans XDG_RUNTIME_DIR, dans le dossier d'état)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  verrou de lancement de la fenêtre de terminal (sans XDG_RUNTIME_DIR, dans /tmp)
 ```
 
 Le dépôt lui-même se trouve là où vous l'avez choisi : un dossier, un disque externe ou un serveur. Vos sauvegardes y sont stockées, et non dans ces dossiers.

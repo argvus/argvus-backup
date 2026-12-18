@@ -192,6 +192,10 @@ Senza opzioni, `argvus-backup` sceglie l'interfaccia in quest'ordine:
 
 Con ARGVUS installato, la scelta è condivisa con il Centro di controllo, e la pagina **Impostazioni** lo indica. Con ARGVUS in modalità finestre fluttuanti, si apre la finestra invece dell'interfaccia da terminale. Quando l'interfaccia da terminale viene avviata fuori da un terminale, per esempio dal menu delle applicazioni, ARGVUS Backup apre per essa una finestra di terminale tramite `argvus tui-terminal`; questo richiede il pacchetto `argvus`.
 
+### Una sola finestra
+
+Ogni interfaccia si apre una sola volta. Se la finestra è già aperta, avviarla di nuovo (`argvus-backup` o `argvus-backup --gui`) porta in primo piano quella finestra, e Hyprland passa allo spazio di lavoro in cui si trova. L'interfaccia da terminale funziona allo stesso modo quando la sua finestra del terminale è già aperta. Un blocco di avvio in `$XDG_RUNTIME_DIR` impedisce inoltre che due avvii ravvicinati aprano due finestre del terminale. Fuori da Hyprland ARGVUS non può trovare né mettere a fuoco una finestra aperta: la finestra si affida allora a GApplication, che riporta in primo piano quella aperta, e il blocco copre solo il momento in cui la finestra del terminale viene avviata. Un'interfaccia da terminale avviata in un terminale già aperto viene sempre eseguita in quel terminale. La sovrapposizione rapida mantiene la propria identità e non è interessata.
+
 ## Impostazioni
 
 Apri **Impostazioni** dalla sua pagina nella finestra o nell'interfaccia da terminale. Le impostazioni vengono salvate in `config.toml` solo quando le salvi:
@@ -214,6 +218,7 @@ La pagina mostra anche le cartelle dei profili e della cronologia.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          pianificazione di un profilo, se è pianificato
 $XDG_RUNTIME_DIR/argvus-backup/          blocchi dei repository (senza XDG_RUNTIME_DIR, nella cartella di stato)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  blocco di avvio della finestra del terminale (senza XDG_RUNTIME_DIR, in /tmp)
 ```
 
 Il repository vero e proprio si trova dove l'hai scelto: una cartella, un disco esterno o un server. I backup sono conservati lì, non in queste cartelle.

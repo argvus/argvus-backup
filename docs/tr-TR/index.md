@@ -192,6 +192,10 @@ Seçenek verilmezse `argvus-backup` arayüzü şu sırayla seçer:
 
 ARGVUS kuruluyken seçim Denetim Merkezi ile paylaşılır ve **Ayarlar** sayfası bunu belirtir. ARGVUS yüzen pencereler modundaysa terminal arayüzü yerine pencere açılır. Terminal arayüzü bir terminalin dışından başlatıldığında, örneğin uygulama menüsünden, ARGVUS Backup bunun için `argvus tui-terminal` aracılığıyla bir terminal penceresi açar; bunun için `argvus` paketi gerekir.
 
+### Tek pencere
+
+Her arayüz yalnızca bir kez açılır. Pencere zaten açıksa `argvus-backup` (veya `argvus-backup --gui`) yeniden başlatıldığında o pencere öne getirilir ve Hyprland, pencerenin bulunduğu çalışma alanına geçer. Terminal arayüzü de terminal penceresi zaten açıksa aynı şekilde davranır. `$XDG_RUNTIME_DIR` içindeki başlatma kilidi, iki hızlı başlatmanın iki terminal penceresi açmasını da engeller. Hyprland dışında ARGVUS açık pencereyi bulamaz ya da odaklayamaz: pencere bu durumda, açık olanı öne çıkaran GApplication'a güvenir ve kilit yalnızca terminal penceresinin başladığı anı kapsar. Zaten açık bir terminalin içinde başlatılan terminal arayüzü her zaman o terminalde çalışır. Hızlı katman kendi kimliğine sahiptir ve bu durumdan etkilenmez.
+
 ## Ayarlar
 
 Pencerede ya da terminal arayüzünde sayfasından **Ayarlar**'ı açın. Ayarlar yalnızca kaydettiğinizde `config.toml` dosyasına yazılır:
@@ -214,6 +218,7 @@ Sayfa ayrıca profil ve geçmiş klasörlerini de gösterir.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          bir profilin zamanlaması (zamanlanmışsa)
 $XDG_RUNTIME_DIR/argvus-backup/          depo kilitleri (XDG_RUNTIME_DIR yoksa durum klasöründe)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  terminal penceresinin başlatma kilidi (XDG_RUNTIME_DIR yoksa /tmp içinde)
 ```
 
 Depo kendisi seçtiğiniz yerdedir: bir klasör, harici bir disk ya da bir sunucu. Yedekleriniz oraya kaydedilir, bu klasörlere değil.

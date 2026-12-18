@@ -192,6 +192,10 @@ argvus-backup restore 4f2a9c1b --target /          # 覆盖原始文件，会先
 
 安装了 ARGVUS 时，该选择与控制中心共享，**设置**页面会对此加以说明。如果 ARGVUS 处于浮动窗口模式，则会打开窗口而不是终端界面。当终端界面在终端之外启动时（例如从应用菜单启动），ARGVUS Backup 会通过 `argvus tui-terminal` 为其打开一个终端窗口；这需要 `argvus` 软件包。
 
+### 单一窗口
+
+每个界面只打开一次。窗口已打开时，再次启动（`argvus-backup` 或 `argvus-backup --gui`）会聚焦该窗口，Hyprland 会切换到它所在的工作区。终端界面在其终端窗口已打开时同样如此。`$XDG_RUNTIME_DIR` 中的启动锁还能防止两次快速启动打开两个终端窗口。在 Hyprland 之外，ARGVUS 无法找到或聚焦已打开的窗口：窗口依赖 GApplication，由它把已打开的窗口提到前台；启动锁只覆盖终端窗口启动的那一刻。在你已有的终端中启动的终端界面，始终在该终端中运行。快速浮层拥有自己的标识，不受影响。
+
 ## 设置
 
 在窗口或终端界面中，从其页面打开**设置**。只有在您保存设置时，才会将其写入 `config.toml`：
@@ -214,6 +218,7 @@ argvus-backup restore 4f2a9c1b --target /          # 覆盖原始文件，会先
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          配置文件的计划（如果设置了计划）
 $XDG_RUNTIME_DIR/argvus-backup/          仓库锁（没有 XDG_RUNTIME_DIR 时位于状态文件夹中）
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  终端窗口启动锁（没有 XDG_RUNTIME_DIR 时位于 /tmp）
 ```
 
 仓库本身位于您选择的位置：文件夹、外部磁盘或服务器。您的备份保存在那里，而不是这些文件夹中。

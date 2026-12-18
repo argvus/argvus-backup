@@ -192,6 +192,10 @@ Sem opções, o `argvus-backup` escolhe a interface por esta ordem:
 
 Com o ARGVUS instalado, a escolha é partilhada com o Centro de Controlo, e a página **Definições** indica-o. Com o ARGVUS no modo de janelas flutuantes, abre-se a janela em vez da interface de terminal. Quando a interface de terminal é iniciada fora de um terminal, por exemplo a partir do menu de aplicações, o ARGVUS Backup abre para ela uma janela de terminal através do `argvus tui-terminal`; isso requer o pacote `argvus`.
 
+### Uma janela
+
+Cada interface abre apenas uma vez. Se a janela já estiver aberta, iniciá-la novamente (`argvus-backup` ou `argvus-backup --gui`) dá foco a essa janela, e o Hyprland muda para o espaço de trabalho onde ela está. A interface de terminal funciona da mesma forma quando a janela de terminal já está aberta. Um bloqueio de arranque em `$XDG_RUNTIME_DIR` impede também que dois arranques rápidos abram duas janelas de terminal. Fora do Hyprland, o ARGVUS não consegue encontrar nem focar uma janela aberta: a janela depende então do GApplication, que traz a aberta para a frente, e o bloqueio só cobre o momento em que a janela de terminal arranca. Uma interface de terminal iniciada dentro de um terminal que já tem corre sempre nesse terminal. A sobreposição rápida tem identidade própria e não é afetada.
+
 ## Definições
 
 Abra **Definições** a partir da sua página na janela ou na interface de terminal. As definições só são guardadas no `config.toml` quando as guardar:
@@ -214,6 +218,7 @@ A página mostra também as pastas dos perfis e do histórico.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          agendamento de um perfil, se estiver agendado
 $XDG_RUNTIME_DIR/argvus-backup/          bloqueios dos repositórios (sem XDG_RUNTIME_DIR, na pasta de estado)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  bloqueio de arranque da janela de terminal (sem XDG_RUNTIME_DIR, em /tmp)
 ```
 
 O próprio repositório está onde o escolheu: uma pasta, um disco externo ou um servidor. As suas cópias ficam lá, e não nestas pastas.

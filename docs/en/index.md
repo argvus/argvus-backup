@@ -192,6 +192,10 @@ Without a flag, `argvus-backup` chooses the interface in this order:
 
 With ARGVUS installed, the choice is shared with the Control Center, and the **Settings** page says so. With ARGVUS in Floating Windows mode, the window opens instead of the terminal interface. When the terminal interface is started outside a terminal, for example from the application menu, ARGVUS Backup opens a terminal window for it through `argvus tui-terminal`; that needs the `argvus` package.
 
+### One window
+
+Each interface opens only once. When the window is already open, starting it again (`argvus-backup` or `argvus-backup --gui`) focuses that window, and Hyprland switches to the workspace where it is. The terminal interface works the same way when its terminal window is already open. A start lock in `$XDG_RUNTIME_DIR` also stops two quick starts from opening two terminal windows. Outside Hyprland, ARGVUS cannot find or focus an open window: the window then relies on GApplication, which raises the open one, and the lock only covers the moment the terminal window starts. A terminal interface started inside a terminal you already have always runs in that terminal. The quick overlay keeps its own identity and is not affected.
+
 ## Settings
 
 Open **Settings** from its page in the window or the terminal interface. The settings are saved to `config.toml` only when you save them:
@@ -214,6 +218,7 @@ The page also shows the folders of the presets and of the history.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          schedule of a preset, when it is scheduled
 $XDG_RUNTIME_DIR/argvus-backup/          repository locks (without XDG_RUNTIME_DIR, under the state folder)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  start lock of the terminal window (without XDG_RUNTIME_DIR, in /tmp)
 ```
 
 The repository itself is where you chose it: a folder, an external disk or a server. Your backups are stored there, not in these folders.

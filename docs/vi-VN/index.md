@@ -192,6 +192,10 @@ Không có tùy chọn nào, `argvus-backup` chọn giao diện theo thứ tự 
 
 Khi ARGVUS được cài, lựa chọn được chia sẻ với Trung tâm điều khiển, và trang **Cài đặt** cho biết điều đó. Khi ARGVUS ở chế độ cửa sổ nổi, cửa sổ sẽ mở thay vì giao diện terminal. Khi giao diện terminal được khởi chạy bên ngoài một terminal, chẳng hạn từ menu ứng dụng, ARGVUS Backup mở một cửa sổ terminal cho nó thông qua `argvus tui-terminal`; điều này cần gói `argvus`.
 
+### Một cửa sổ
+
+Mỗi giao diện chỉ mở một lần. Khi cửa sổ đã mở, chạy lại `argvus-backup` (hoặc `argvus-backup --gui`) sẽ đưa cửa sổ đó lên và Hyprland chuyển sang không gian làm việc chứa nó. Giao diện terminal hoạt động tương tự khi cửa sổ terminal của nó đã mở. Khóa khởi động trong `$XDG_RUNTIME_DIR` cũng ngăn hai lần khởi động liên tiếp nhanh mở hai cửa sổ terminal. Bên ngoài Hyprland, ARGVUS không thể tìm hoặc lấy tiêu điểm cửa sổ đang mở: khi đó cửa sổ dựa vào GApplication, thứ đưa cửa sổ đang mở lên trước, còn khóa chỉ bao phủ khoảnh khắc cửa sổ terminal khởi động. Giao diện terminal được khởi chạy trong một terminal đã có sẵn luôn chạy trong terminal đó. Lớp phủ nhanh có định danh riêng nên không bị ảnh hưởng.
+
 ## Cài đặt
 
 Mở **Cài đặt** từ trang của nó trong cửa sổ hoặc giao diện terminal. Cài đặt chỉ được lưu vào `config.toml` khi bạn lưu chúng:
@@ -214,6 +218,7 @@ Trang này cũng hiển thị các thư mục của hồ sơ và lịch sử.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          lịch của một hồ sơ, nếu hồ sơ được lập lịch
 $XDG_RUNTIME_DIR/argvus-backup/          khóa kho (nếu không có XDG_RUNTIME_DIR thì nằm trong thư mục trạng thái)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  khóa khởi động cửa sổ terminal (nếu không có XDG_RUNTIME_DIR thì nằm trong /tmp)
 ```
 
 Bản thân kho nằm ở nơi bạn đã chọn: một thư mục, một ổ đĩa ngoài hoặc một máy chủ. Các bản sao lưu của bạn được lưu ở đó, không phải trong các thư mục này.

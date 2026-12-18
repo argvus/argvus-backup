@@ -192,6 +192,10 @@ Sem opções, o `argvus-backup` escolhe a interface nesta ordem:
 
 Com o ARGVUS instalado, a escolha é compartilhada com a Central de Controle, e a página **Configurações** informa isso. Com o ARGVUS no modo de janelas flutuantes, a janela abre no lugar da interface de terminal. Quando a interface de terminal é iniciada fora de um terminal, por exemplo pelo menu de aplicativos, o ARGVUS Backup abre uma janela de terminal para ela por meio de `argvus tui-terminal`; isso exige o pacote `argvus`.
 
+### Uma janela
+
+Cada interface abre apenas uma vez. Se a janela já estiver aberta, iniciá-la de novo (`argvus-backup` ou `argvus-backup --gui`) foca essa janela, e o Hyprland muda para a área de trabalho onde ela está. A interface de terminal funciona da mesma forma quando a janela de terminal dela já está aberta. Uma trava de início em `$XDG_RUNTIME_DIR` também impede que dois inícios rápidos abram duas janelas de terminal. Fora do Hyprland, o ARGVUS não consegue encontrar nem focar uma janela aberta: a janela então depende do GApplication, que traz a aberta para frente, e a trava só cobre o momento em que a janela de terminal inicia. Uma interface de terminal iniciada dentro de um terminal que você já tem sempre roda nele. A sobreposição rápida tem identidade própria e não é afetada.
+
 ## Configurações
 
 Abra **Configurações** pela página dela na janela ou na interface de terminal. As configurações só são salvas no `config.toml` quando você as salva:
@@ -214,6 +218,7 @@ A página também mostra as pastas dos perfis e do histórico.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          agendamento de um perfil, se ele estiver agendado
 $XDG_RUNTIME_DIR/argvus-backup/          travas dos repositórios (sem XDG_RUNTIME_DIR, na pasta de estado)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  trava de início da janela de terminal (sem XDG_RUNTIME_DIR, em /tmp)
 ```
 
 O repositório em si fica onde você o escolheu: uma pasta, um disco externo ou um servidor. Os seus backups são guardados ali, e não nessas pastas.

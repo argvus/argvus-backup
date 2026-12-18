@@ -192,6 +192,10 @@ Sin opciones, `argvus-backup` elige la interfaz en este orden:
 
 Con ARGVUS instalado, la elección se comparte con el Centro de control, y la página **Ajustes** lo indica. Con ARGVUS en modo de ventanas flotantes, se abre la ventana en lugar de la interfaz de terminal. Cuando la interfaz de terminal se inicia fuera de un terminal, por ejemplo desde el menú de aplicaciones, ARGVUS Backup abre para ella una ventana de terminal mediante `argvus tui-terminal`; eso requiere el paquete `argvus`.
 
+### Una ventana
+
+Cada interfaz se abre una sola vez. Si la ventana ya está abierta, volver a iniciarla (`argvus-backup` o `argvus-backup --gui`) enfoca esa ventana y Hyprland cambia al espacio de trabajo donde está. La interfaz de terminal funciona igual cuando su ventana de terminal ya está abierta. Un bloqueo de inicio en `$XDG_RUNTIME_DIR` además evita que dos inicios rápidos abran dos ventanas de terminal. Fuera de Hyprland, ARGVUS no puede encontrar ni enfocar una ventana abierta: la ventana depende entonces de GApplication, que trae al frente la abierta, y el bloqueo solo cubre el momento en que se inicia la ventana de terminal. Una interfaz de terminal iniciada dentro de un terminal que ya tienes siempre se ejecuta allí. La superposición rápida tiene su propia identidad y no se ve afectada.
+
 ## Ajustes
 
 Abre **Ajustes** desde su página en la ventana o en la interfaz de terminal. Los ajustes se guardan en `config.toml` solo cuando los guardas:
@@ -214,6 +218,7 @@ La página también muestra las carpetas de los perfiles y del historial.
 ~/.config/systemd/user/argvus-backup@<id>.timer.d/schedule.conf
                                          programación de un perfil, si está programado
 $XDG_RUNTIME_DIR/argvus-backup/          bloqueos de los repositorios (sin XDG_RUNTIME_DIR, en la carpeta de estado)
+$XDG_RUNTIME_DIR/argvus-backup-tui.lock  bloqueo de inicio de la ventana de terminal (sin XDG_RUNTIME_DIR, en /tmp)
 ```
 
 El propio repositorio está donde lo elegiste: una carpeta, un disco externo o un servidor. Tus copias se guardan ahí, no en estas carpetas.
