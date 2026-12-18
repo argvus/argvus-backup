@@ -11,7 +11,6 @@ use argvus_backup_core::restic::Progress;
 use argvus_backup_core::texts::Texts;
 use argvus_backup_core::{Engine, Error, format};
 use std::io::{BufRead, IsTerminal, Write};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
@@ -71,6 +70,12 @@ pub fn gui() -> ExitCode {
 }
 
 fn gui_with(engine: Engine) -> ExitCode {
+  // One window: an open one is focused, and Hyprland switches to its workspace.
+  if argvus_single_instance::focus_existing(argvus_single_instance::Target::Class(
+    argvus_backup_core::APPLICATION_ID,
+  )) {
+    return ExitCode::SUCCESS;
+  }
   argvus_backup_gtk::run(engine)
 }
 
@@ -100,7 +105,9 @@ pub fn tui() -> ExitCode {
   let Ok(executable) = std::env::current_exe() else {
     return fail_text(&texts.tr("error.tui_needs_terminal"), "");
   };
-  let error = std::process::Command::new("argvus")
+  // One terminal window: an open one is focused instead of starting another.
+  let mut command = std::process::Command::new("argvus");
+  command
     .args([
       "tui-terminal",
       "--class",
@@ -112,9 +119,18 @@ pub fn tui() -> ExitCode {
       "--",
     ])
     .arg(executable)
-    .arg("--tui")
-    .exec();
-  fail_text(&texts.tr("error.tui_needs_terminal"), &error.to_string())
+    .arg("--tui");
+  match argvus_single_instance::spawn_once(
+    "backup-tui",
+    argvus_single_instance::Target::Class(TUI_WINDOW_CLASS),
+    &mut command,
+  ) {
+    Ok(argvus_single_instance::Spawned::Started(Some(status))) if !status.success() => {
+      ExitCode::FAILURE
+    }
+    Ok(_) => ExitCode::SUCCESS,
+    Err(error) => fail_text(&texts.tr("error.tui_needs_terminal"), &error.to_string()),
+  }
 }
 
 pub fn run(command: Command) -> ExitCode {

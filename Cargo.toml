@@ -27,6 +27,7 @@ argvus-i18n = { package = "argvus-i18n-core", path = "../argvus/crates/argvus-i1
 argvus-theme = { path = "../argvus/crates/argvus-theme" }
 argvus-theme-selector = { path = "../argvus/crates/argvus-theme-selector" }
 argvus-tui = { path = "../argvus/crates/argvus-tui" }
+argvus-single-instance = { path = "../argvus/crates/argvus-single-instance" }
 # Versions follow the `argvus` workspace and ARGVUS TODO, so the ecosystem
 # builds one copy of each.
 assert_cmd = "2"
