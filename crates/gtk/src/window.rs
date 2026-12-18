@@ -22,6 +22,7 @@ use argvus_backup_core::preset::{
   Preset, PresetEntry, PresetId, Schedule, SelectionWarning, Source,
 };
 use argvus_backup_core::restic::{ForgetPlan, Node, Progress, Snapshot};
+use argvus_backup_core::review::{DestinationReview, SizeMeter};
 use argvus_backup_core::secret::Password;
 use argvus_backup_core::tasks::{Task, TaskKind, TaskOutput};
 use argvus_backup_core::texts::Texts;
@@ -139,6 +140,7 @@ struct Overview {
   next: gtk::Label,
   storage: gtk::Label,
   storage_bar: gtk::ProgressBar,
+  size: gtk::Label,
   automatic: gtk::Switch,
   schedule: gtk::DropDown,
   excluded: gtk::Label,
@@ -165,6 +167,10 @@ pub struct Ui {
   engine: Engine,
   texts: Arc<Texts>,
   state: RefCell<State>,
+  /// Sizes of the presets, measured in the background.
+  sizes: RefCell<SizeMeter>,
+  /// Whether a timeout is polling `sizes`.
+  polling_sizes: Cell<bool>,
   /// Set while widgets are filled from the state, so their signals do not
   /// write the state back.
   updating: Cell<bool>,
@@ -277,6 +283,8 @@ impl Ui {
         browser: Browser::default(),
         editor: None,
       }),
+      sizes: RefCell::default(),
+      polling_sizes: Cell::new(false),
       updating: Cell::new(false),
       stack,
       page_buttons,
@@ -569,7 +577,38 @@ impl Ui {
       }
       state.history = history.all(HISTORY_LIMIT);
     }
+    self.measure_size();
     self.render();
+  }
+
+  /// Measures the selected preset in the background. A running task has the
+  /// disk for itself; measuring goes on when it ends.
+  fn measure_size(self: &Rc<Self>) {
+    if self.state.borrow().running.is_some() {
+      return;
+    }
+    let Some(preset) = self.selected_preset() else {
+      return;
+    };
+    self.sizes.borrow_mut().measure(&self.engine, &preset);
+    if !self.sizes.borrow().is_measuring() || self.polling_sizes.replace(true) {
+      return;
+    }
+    let ui = Rc::downgrade(self);
+    glib::timeout_add_local(POLL, move || {
+      let Some(ui) = ui.upgrade() else {
+        return glib::ControlFlow::Break;
+      };
+      if ui.sizes.borrow_mut().poll() {
+        ui.render_size();
+      }
+      if ui.sizes.borrow().is_measuring() {
+        glib::ControlFlow::Continue
+      } else {
+        ui.polling_sizes.set(false);
+        glib::ControlFlow::Break
+      }
+    });
   }
 
   fn render(self: &Rc<Self>) {
@@ -678,6 +717,35 @@ impl Ui {
   }
 
   // ----- overview -----
+
+  /// The "Estimated size" line alone: the rest of the overview may be in use
+  /// while the size arrives.
+  fn render_size(&self) {
+    let state = self.state.borrow();
+    let Some(entry) = state.presets.get(state.selected) else {
+      return;
+    };
+    let last_bytes = state
+      .status
+      .as_ref()
+      .and_then(|status| status.last_success.as_ref())
+      .map(|record| record.bytes_processed);
+    let line = self
+      .sizes
+      .borrow()
+      .line(&self.texts, &entry.preset.id, state.storage, last_bytes);
+    let label = &self.overview.size;
+    label.set_text(line.as_ref().map_or("", |line| line.text.as_str()));
+    let too_small = line.is_some_and(|line| line.too_small);
+    widgets::set_tone(
+      label,
+      if too_small {
+        Tone::Warning
+      } else {
+        Tone::Muted
+      },
+    );
+  }
 
   fn render_overview(&self) {
     let state = self.state.borrow();
@@ -810,6 +878,7 @@ impl Ui {
         widgets.storage_bar.set_visible(false);
       }
     }
+    self.render_size();
     widgets.automatic.set_active(preset.is_scheduled());
     let expression = preset
       .schedule
@@ -1080,14 +1149,24 @@ impl Ui {
           return;
         };
         // The last step before `restic init`: a lost password cannot be
-        // recovered, and the user must say they understood.
+        // recovered and a backup on the same disk does not survive it, and
+        // the user must say they understood.
+        let mut message = ui.tr("repository.password_warning");
+        if ui
+          .engine
+          .destination_warnings(&preset)
+          .contains(&DestinationWarning::SameDisk)
+        {
+          message.push_str("\n\n");
+          message.push_str(&ui.tr("warning.same_disk"));
+        }
         let weak = Rc::downgrade(&ui);
         let password = password.clone();
         dialogs::confirm(
           &window_of(&ui),
           &ui.texts,
           &ui.tr("repository.create"),
-          &ui.tr("repository.password_warning"),
+          &message,
           &ui.tr("repository.understood"),
           move || {
             if let Some(ui) = weak.upgrade() {
@@ -1559,6 +1638,16 @@ impl Ui {
 
     list.push_caption(&texts.tr("editor.default_excludes"));
     for exclusion in DefaultExclude::ALL {
+      if !exclusion.is_optional() {
+        let (row, _) = widgets::row(
+          "",
+          &texts.tr(&format!("exclude.{}", exclusion.key())),
+          &texts.tr("exclude.destination_always"),
+          None,
+        );
+        list.push(&row, None);
+        continue;
+      }
       let enabled = !preset.disabled_default_excludes.contains(&exclusion);
       let switch = gtk::Switch::builder()
         .active(enabled)
@@ -1744,6 +1833,41 @@ impl Ui {
     );
   }
 
+  /// Measures the preset against a destination the user just chose; the
+  /// destination is used only after [`Self::confirm_destination`].
+  fn review_destination(self: &Rc<Self>, destination: Destination) {
+    let Some(mut preset) = self.working_preset() else {
+      return;
+    };
+    preset.destination = Some(destination);
+    self.start(Task::ReviewDestination { preset });
+  }
+
+  /// Shows the size, the free space and the risks of a chosen destination.
+  fn confirm_destination(self: &Rc<Self>, review: DestinationReview) {
+    if self
+      .working_preset()
+      .is_none_or(|preset| preset.id != review.preset)
+    {
+      // The user went on to another preset while this one was measured.
+      return;
+    }
+    let ui = Rc::downgrade(self);
+    dialogs::review(
+      &window_of(self),
+      &self.texts,
+      &self.tr("destination.review_title"),
+      &review.message(&self.texts),
+      &self.tr("destination.review_confirm"),
+      review.is_risky(),
+      move || {
+        if let Some(ui) = ui.upgrade() {
+          ui.change_working(|preset| preset.destination = Some(review.destination));
+        }
+      },
+    );
+  }
+
   fn choose_local_destination(self: &Rc<Self>) {
     let dialog = gtk::FileDialog::builder()
       .title(self.tr("destination.local_title"))
@@ -1754,7 +1878,7 @@ impl Ui {
       let Some(ui) = ui.upgrade() else { return };
       if let Some(path) = result.ok().and_then(|file| file.path()) {
         let destination = ui.engine.local_destination(path);
-        ui.change_working(|preset| preset.destination = Some(destination));
+        ui.review_destination(destination);
       }
     });
   }
@@ -1777,7 +1901,7 @@ impl Ui {
       move |text| {
         let Some(ui) = ui.upgrade() else { return };
         match Destination::parse_sftp(&text) {
-          Ok(destination) => ui.change_working(|preset| preset.destination = Some(destination)),
+          Ok(destination) => ui.review_destination(destination),
           Err(problem) => ui.fail(&Error::Destination(problem)),
         }
       },
@@ -2446,6 +2570,7 @@ impl Ui {
     }
     let kind = task.kind();
     widgets::show_notice(&self.notice, None);
+    self.sizes.borrow_mut().cancel();
     self.state.borrow_mut().running = Some(Running {
       kind,
       job: task.start(&self.engine),
@@ -2483,6 +2608,7 @@ impl Ui {
       (kind, Poll::Finished(result)) => {
         self.state.borrow_mut().running = None;
         self.finished(kind, result);
+        self.measure_size();
         false
       }
       (_, Poll::Gone) => {
@@ -2596,6 +2722,7 @@ impl Ui {
         };
         if matches!(kind, TaskKind::Backup | TaskKind::Forget) {
           self.state.borrow_mut().browser.loaded_for = None;
+          self.sizes.borrow_mut().forget(&record.preset);
         }
         self.refresh();
         let tone = if record.outcome == Outcome::Success {
@@ -2635,6 +2762,10 @@ impl Ui {
           editor.estimate = Some(estimate);
         }
         self.render();
+      }
+      TaskOutput::DestinationReview(review) => {
+        self.render_task();
+        self.confirm_destination(review);
       }
       TaskOutput::ForgetPlan(plan) => {
         self.render_task();
@@ -2854,6 +2985,11 @@ fn overview_page(
     &texts.tr("overview.storage"),
   )]);
   backup.append(&storage_bar);
+  let size = info(
+    &backup,
+    "drive-harddisk-symbolic",
+    &texts.tr("editor.estimate"),
+  );
   top.append(&backup);
   top.append(&gtk::Separator::new(gtk::Orientation::Vertical));
 
@@ -3012,6 +3148,7 @@ fn overview_page(
       next,
       storage,
       storage_bar,
+      size,
       automatic,
       schedule,
       excluded,

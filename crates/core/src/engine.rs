@@ -19,6 +19,7 @@ use crate::process::{Runner, SystemRunner};
 use crate::restic::{
   BackupRequest, ForgetPlan, Keep, Node, Progress, Repository, Restic, RestoreRequest, Snapshot,
 };
+use crate::review::DestinationReview;
 use crate::schedule::Scheduler;
 use crate::secret::{Password, SecretService, SecretStore};
 use crate::texts::Texts;
@@ -68,6 +69,12 @@ pub enum RestoreTarget {
 pub struct Storage {
   pub used: u64,
   pub total: u64,
+}
+
+impl Storage {
+  pub fn free(self) -> u64 {
+    self.total.saturating_sub(self.used)
+  }
 }
 
 /// The overview of one preset.
@@ -201,6 +208,29 @@ impl Engine {
     (self.probe)().local_destination(path)
   }
 
+  /// Measures a preset against the destination it carries, before the user
+  /// settles on it. Cancellable: the sources are walked.
+  pub fn review_destination(
+    &self,
+    preset: &Preset,
+    cancel: &CancelToken,
+  ) -> Result<DestinationReview> {
+    let destination = preset
+      .destination
+      .clone()
+      .ok_or_else(|| Error::NoDestination(preset.name.clone()))?;
+    destination.validate()?;
+    let selection = self.selection(preset);
+    refuse_destination_over_source(&destination, &selection)?;
+    Ok(DestinationReview {
+      preset: preset.id.clone(),
+      estimate: estimate::estimate(&selection, cancel)?,
+      free: self.storage(preset).map(Storage::free),
+      same_disk: (self.probe)().shares_disk(&selection.sources, &destination),
+      destination,
+    })
+  }
+
   /// Warnings about a preset's destination.
   pub fn destination_warnings(&self, preset: &Preset) -> Vec<DestinationWarning> {
     let Some(destination) = &preset.destination else {
@@ -283,6 +313,7 @@ impl Engine {
       return Err(Error::Cancelled);
     }
     let destination = self.checked_destination(preset)?;
+    refuse_destination_over_source(&destination, &self.selection(preset))?;
     let repository = Repository {
       options: destination.restic_options(),
       location: destination.repository(),
@@ -362,8 +393,11 @@ impl Engine {
     on_progress: &mut dyn FnMut(Progress),
     record: &mut RunRecord,
   ) -> Result<()> {
-    let repository = self.repository(preset)?;
     let selection = self.selection(preset);
+    if let Some(destination) = &preset.destination {
+      refuse_destination_over_source(destination, &selection)?;
+    }
+    let repository = self.repository(preset)?;
     for warning in &selection.warnings {
       log::warn!("{}: {warning:?}", preset.id);
     }
@@ -647,8 +681,12 @@ impl Engine {
   }
 
   /// Saves a preset and brings its systemd timer in line with its schedule.
-  /// An invalid schedule is refused before anything is written.
+  /// An invalid schedule, or a destination that holds the preset's own
+  /// files, is refused before anything is written.
   pub fn save_preset(&self, preset: &Preset) -> Result<()> {
+    if let Some(destination) = &preset.destination {
+      refuse_destination_over_source(destination, &self.selection(preset))?;
+    }
     if let Some(schedule) = preset.schedule.as_ref().filter(|schedule| schedule.enabled) {
       self.scheduler().validate(&schedule.on_calendar)?;
     }
@@ -772,6 +810,20 @@ fn prepare_new_folder(folder: &Path) -> Result<()> {
       std::fs::create_dir_all(folder).map_err(|error| Error::io("create", folder, error))
     }
     Err(error) => Err(Error::io("read", folder, error)),
+  }
+}
+
+/// Refuses to write a repository over, or around, the files it protects.
+/// Reading such a repository stays allowed, so older backups can be restored.
+fn refuse_destination_over_source(destination: &Destination, selection: &Selection) -> Result<()> {
+  match destination.holds_source(&selection.sources) {
+    Some(_) => Err(Error::DestinationInSource(
+      destination
+        .local_path()
+        .map(Path::to_path_buf)
+        .unwrap_or_default(),
+    )),
+    None => Ok(()),
   }
 }
 

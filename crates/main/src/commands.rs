@@ -459,6 +459,9 @@ fn status(json: bool, notify: bool) -> ExitCode {
           "scheduled": preset.is_scheduled(),
           "last": status.last,
           "last_success": status.last_success,
+          // Size of the files read by the last successful backup; a status
+          // never walks the files itself.
+          "estimated_bytes": status.last_success.as_ref().map(|record| record.bytes_processed),
           "next_run": status.next_run,
           "overdue": status.overdue,
         })

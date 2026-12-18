@@ -60,6 +60,32 @@ impl Sandbox {
     preset
   }
 
+  /// An engine on a fake system where every folder is on one disk.
+  fn single_disk_engine(&self, runner: Arc<FakeRunner>) -> Engine {
+    let system = self._root.path().join("system");
+    for folder in ["dev", "class", "devices/sda"] {
+      std::fs::create_dir_all(system.join(folder)).expect("fake system");
+    }
+    std::fs::write(system.join("dev/sda"), "").expect("device");
+    std::os::unix::fs::symlink(system.join("devices/sda"), system.join("class/sda"))
+      .expect("class link");
+    let mounts = format!("1 0 8:0 / / rw - ext4 {}/dev/sda rw\n", system.display());
+    Engine::with_parts(
+      self.paths.clone(),
+      Texts::for_locale("en-US"),
+      runner,
+      self.secrets(),
+      Arc::new(move || {
+        SystemProbe::new(
+          MountTable::parse(&mounts),
+          PathBuf::new(),
+          system.join("class"),
+        )
+      }),
+      PathBuf::from("restic"),
+    )
+  }
+
   fn engine(&self, runner: Arc<FakeRunner>, secrets: Arc<MemorySecrets>) -> Engine {
     Engine::with_parts(
       self.paths.clone(),
@@ -409,4 +435,117 @@ fn a_small_terminal_shows_the_minimum_size() {
   terminal
     .draw(|frame| argvus_backup_tui::draw_for_test(frame, &app, &theme))
     .expect("draw");
+}
+
+/// Opens the editor of "Docs" and types `path` as its local destination.
+fn choose_local_destination(app: &mut App, path: &std::path::Path) {
+  press(app, KeyCode::Char('2'));
+  let docs = app
+    .presets
+    .iter()
+    .position(|entry| entry.preset.id.as_str() == "docs")
+    .expect("docs");
+  go_to(app, &Action::Preset(docs));
+  press(app, KeyCode::Enter);
+  go_to(app, &Action::EditDestination);
+  press(app, KeyCode::Enter);
+  // First option: a folder.
+  press(app, KeyCode::Down);
+  press(app, KeyCode::Enter);
+  // The field starts with the current folder.
+  for _ in 0..editor_destination(app).as_os_str().len() {
+    press(app, KeyCode::Backspace);
+  }
+  app.paste(&path.display().to_string());
+  press(app, KeyCode::Enter);
+  app.wait_for_task();
+}
+
+fn editor_destination(app: &App) -> PathBuf {
+  app
+    .editor
+    .as_ref()
+    .and_then(|editor| editor.preset.destination.as_ref())
+    .and_then(Destination::local_path)
+    .expect("a local destination")
+    .to_path_buf()
+}
+
+#[test]
+fn a_chosen_destination_is_reviewed_before_it_is_used() {
+  let sandbox = Sandbox::new();
+  let (mut app, _) = sandbox.app([], sandbox.secrets());
+  let chosen = sandbox._root.path().join("other");
+  choose_local_destination(&mut app, &chosen);
+  let Some(Overlay::Confirm {
+    danger, message, ..
+  }) = &app.overlay
+  else {
+    panic!("the size and the free space are shown first");
+  };
+  assert!(!danger);
+  assert!(message.contains("5 B in 1 files"), "{message}");
+  assert_eq!(editor_destination(&app), sandbox.repository);
+  // Without a risk the confirm row has the focus.
+  press(&mut app, KeyCode::Enter);
+  assert_eq!(editor_destination(&app), chosen);
+}
+
+#[test]
+fn a_destination_on_the_same_disk_needs_a_deliberate_choice() {
+  let sandbox = Sandbox::new();
+  let runner = Arc::new(FakeRunner::new([FakeScript::ok(VERSION)]));
+  let engine = sandbox.single_disk_engine(runner);
+  engine.save_preset(&sandbox.preset()).expect("save preset");
+  let mut app = App::new(engine, Config::default());
+  let chosen = sandbox._root.path().join("other");
+  choose_local_destination(&mut app, &chosen);
+  let Some(Overlay::Confirm {
+    danger, message, ..
+  }) = &app.overlay
+  else {
+    panic!("the risk is shown first");
+  };
+  assert!(danger);
+  assert!(message.contains("same disk"), "{message}");
+  press(&mut app, KeyCode::Enter);
+  assert_eq!(
+    editor_destination(&app),
+    sandbox.repository,
+    "Enter on the focused Cancel keeps the old destination"
+  );
+  press(&mut app, KeyCode::Esc);
+  choose_local_destination(&mut app, &chosen);
+  press(&mut app, KeyCode::Char('y'));
+  assert_eq!(editor_destination(&app), chosen);
+}
+
+#[test]
+fn a_destination_over_the_sources_is_refused() {
+  let sandbox = Sandbox::new();
+  let (mut app, _) = sandbox.app([], sandbox.secrets());
+  choose_local_destination(&mut app, sandbox.paths.home());
+  assert!(app.overlay.is_none());
+  assert!(app.status.clone().expect("status").is_error);
+  assert_eq!(editor_destination(&app), sandbox.repository);
+}
+
+#[test]
+fn the_overview_shows_the_measured_size() {
+  let sandbox = Sandbox::new();
+  let (mut app, _) = sandbox.app([], sandbox.secrets());
+  let size = |app: &App| {
+    app
+      .rows()
+      .into_iter()
+      .find(|row| row.label == "Estimated size")
+      .expect("the size row")
+      .value
+  };
+  assert_eq!(size(&app), "Measuring…");
+  while app.sizes.is_measuring() {
+    app.tick();
+    std::thread::sleep(std::time::Duration::from_millis(2));
+  }
+  assert!(size(&app).starts_with("5 B · "), "{}", size(&app));
 }

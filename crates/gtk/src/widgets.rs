@@ -1,7 +1,7 @@
 //! Small widget builders shared by the window and the quick overlay.
 
 use gtk::prelude::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// CSS for what the shared picker frame does not style. Colors come from the
@@ -177,6 +177,8 @@ pub type RowAction = Option<Rc<dyn Fn()>>;
 pub struct ActionList {
   pub list: gtk::ListBox,
   actions: RefCell<Vec<RowAction>>,
+  /// A row had the keyboard focus when the list was cleared.
+  had_focus: Cell<bool>,
 }
 
 impl ActionList {
@@ -188,6 +190,7 @@ impl ActionList {
     let this = Rc::new(Self {
       list,
       actions: RefCell::new(Vec::new()),
+      had_focus: Cell::new(false),
     });
     let weak = Rc::downgrade(&this);
     this.list.connect_row_activated(move |_, row| {
@@ -202,7 +205,12 @@ impl ActionList {
     this
   }
 
+  /// Removes every row. [`Self::select_near`] gives the keyboard focus back
+  /// when a row had it; otherwise it would land on the next button.
   pub fn clear(&self) {
+    self
+      .had_focus
+      .set(self.had_focus.get() || self.list.focus_child().is_some());
     self.list.remove_all();
     self.actions.borrow_mut().clear();
   }
@@ -236,6 +244,11 @@ impl ActionList {
       .chain(rows.iter().rev())
       .find(|row| row.is_selectable());
     self.list.select_row(found);
+    if self.had_focus.take()
+      && let Some(row) = found
+    {
+      row.grab_focus();
+    }
   }
 
   pub fn selected_index(&self) -> i32 {

@@ -8,6 +8,7 @@ use crate::history::RunRecord;
 use crate::job::Job;
 use crate::preset::Preset;
 use crate::restic::{ForgetPlan, Node, Snapshot};
+use crate::review::DestinationReview;
 use crate::secret::Password;
 
 /// An operation to run in the background.
@@ -35,6 +36,11 @@ pub enum Task {
     preset: Preset,
   },
   Estimate {
+    preset: Preset,
+  },
+  /// Measures `preset` against the destination it carries, which the user
+  /// just chose and which is not saved yet.
+  ReviewDestination {
     preset: Preset,
   },
   ForgetPreview {
@@ -65,6 +71,7 @@ pub enum TaskOutput {
     nodes: Vec<Node>,
   },
   Estimate(Estimate),
+  DestinationReview(DestinationReview),
   ForgetPlan(ForgetPlan),
   RepositoryReady,
 }
@@ -79,6 +86,7 @@ pub enum TaskKind {
   Restore,
   Verify,
   Estimate,
+  ReviewDestination,
   ForgetPreview,
   Forget,
   CreateRepository,
@@ -94,7 +102,7 @@ impl TaskKind {
       Self::Snapshots | Self::List => "task.reading",
       Self::Restore => "task.restore",
       Self::Verify => "task.verify",
-      Self::Estimate => "task.estimate",
+      Self::Estimate | Self::ReviewDestination => "task.estimate",
       Self::ForgetPreview => "task.forget_preview",
       Self::Forget => "task.forget",
       Self::CreateRepository => "task.create_repository",
@@ -122,6 +130,7 @@ impl Task {
       Self::Restore { .. } => TaskKind::Restore,
       Self::Verify { .. } => TaskKind::Verify,
       Self::Estimate { .. } => TaskKind::Estimate,
+      Self::ReviewDestination { .. } => TaskKind::ReviewDestination,
       Self::ForgetPreview { .. } => TaskKind::ForgetPreview,
       Self::Forget { .. } => TaskKind::Forget,
       Self::CreateRepository { .. } => TaskKind::CreateRepository,
@@ -160,6 +169,9 @@ impl Task {
         .map(TaskOutput::Record),
       Self::Verify { preset } => engine.verify(&preset, cancel).map(TaskOutput::Record),
       Self::Estimate { preset } => engine.estimate(&preset, cancel).map(TaskOutput::Estimate),
+      Self::ReviewDestination { preset } => engine
+        .review_destination(&preset, cancel)
+        .map(TaskOutput::DestinationReview),
       Self::ForgetPreview { preset } => engine.forget_preview(&preset).map(TaskOutput::ForgetPlan),
       Self::Forget { preset } => engine.forget(&preset, cancel).map(TaskOutput::Record),
       Self::CreateRepository { preset, password } => engine

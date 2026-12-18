@@ -28,6 +28,7 @@ pub mod paths;
 pub mod preset;
 pub mod process;
 pub mod restic;
+pub mod review;
 pub mod schedule;
 pub mod secret;
 pub mod tasks;

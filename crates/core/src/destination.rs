@@ -176,6 +176,18 @@ impl Destination {
     }
   }
 
+  /// The first of `sources` that is this local destination or sits inside
+  /// it. restic would mix its repository with those files, so such a
+  /// destination is refused. A destination *inside* a source is fine: it is
+  /// always excluded from the backup.
+  pub fn holds_source<'a>(&self, sources: &'a [PathBuf]) -> Option<&'a Path> {
+    let destination = resolved(self.local_path()?);
+    sources
+      .iter()
+      .find(|source| resolved(source).starts_with(&destination))
+      .map(PathBuf::as_path)
+  }
+
   /// Short text for lists: the folder, or `user@host:path`.
   pub fn label(&self) -> String {
     match self {
@@ -188,6 +200,20 @@ impl Destination {
       },
     }
   }
+}
+
+/// `path` with the symbolic links of its existing part resolved, so two
+/// spellings of a folder compare equal even before the folder is created.
+pub(crate) fn resolved(path: &Path) -> PathBuf {
+  for ancestor in path.ancestors() {
+    if let Ok(real) = fs::canonicalize(ancestor) {
+      return match path.strip_prefix(ancestor) {
+        Ok(rest) if !rest.as_os_str().is_empty() => real.join(rest),
+        _ => real,
+      };
+    }
+  }
+  path.to_path_buf()
 }
 
 /// Reads the mount table, the UUID links and sysfs. Tests point it at fake
@@ -536,6 +562,64 @@ mod tests {
     let sources = [system.path("home")];
     assert!(probe.shares_disk(&sources, &same));
     assert!(!probe.shares_disk(&sources, &external));
+  }
+
+  #[test]
+  fn a_destination_that_is_or_holds_a_source_is_found() {
+    let local = |path: &str| Destination::Local {
+      path: path.into(),
+      filesystem_uuid: None,
+    };
+    let sources = [
+      PathBuf::from("/home/u/Documents"),
+      PathBuf::from("/srv/data"),
+    ];
+    assert_eq!(
+      local("/home/u").holds_source(&sources),
+      Some(Path::new("/home/u/Documents")),
+      "a parent of a source"
+    );
+    assert_eq!(
+      local("/srv/data").holds_source(&sources),
+      Some(Path::new("/srv/data")),
+      "the source itself"
+    );
+    assert_eq!(
+      local("/home/u/Documents/backup").holds_source(&sources),
+      None,
+      "inside a source: excluded from the backup instead"
+    );
+    assert_eq!(
+      local("/home/u/Doc").holds_source(&sources),
+      None,
+      "whole components only"
+    );
+    let sftp = Destination::Sftp {
+      user: None,
+      host: "nas".into(),
+      port: None,
+      path: "/".into(),
+    };
+    assert_eq!(sftp.holds_source(&sources), None);
+  }
+
+  #[test]
+  fn a_link_to_a_source_is_the_same_folder() {
+    let root = tempfile::tempdir().expect("temporary directory");
+    let source = root.path().join("data");
+    fs::create_dir(&source).expect("source");
+    let link = root.path().join("alias");
+    symlink(&source, &link).expect("link");
+    let destination = Destination::Local {
+      path: link,
+      filesystem_uuid: None,
+    };
+    assert!(destination.holds_source(&[source]).is_some());
+    assert_eq!(
+      resolved(&root.path().join("alias/new/folder")),
+      resolved(root.path()).join("data/new/folder"),
+      "a folder still to be created"
+    );
   }
 
   #[test]

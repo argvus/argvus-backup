@@ -13,6 +13,7 @@
 //! A leading `~/` is replaced by the home directory before the pattern is
 //! used, so presets stay valid for another user name.
 
+use crate::destination::resolved;
 use crate::mounts::MountTable;
 use crate::paths::expand_user_path;
 use serde::{Deserialize, Serialize};
@@ -78,8 +79,9 @@ impl std::fmt::Display for Pattern {
   }
 }
 
-/// The exclusions every preset starts with. Each one can be turned off in a
-/// preset (`disabled_default_excludes`).
+/// The exclusions every preset starts with. Each one but
+/// [`DefaultExclude::Destination`] can be turned off in a preset
+/// (`disabled_default_excludes`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DefaultExclude {
@@ -96,6 +98,7 @@ pub enum DefaultExclude {
   /// FUSE mounts such as the ARGVUS Connect drive: remote files, often huge.
   FuseMounts,
   /// The backup destination itself, when it sits inside a backed-up folder.
+  /// Always applied: a repository that backs itself up grows without end.
   Destination,
 }
 
@@ -109,6 +112,11 @@ impl DefaultExclude {
     Self::FuseMounts,
     Self::Destination,
   ];
+
+  /// Whether a preset may turn this exclusion off.
+  pub fn is_optional(self) -> bool {
+    self != Self::Destination
+  }
 
   /// Stable name, used in preset files and as the i18n key suffix.
   pub fn key(self) -> &'static str {
@@ -151,7 +159,7 @@ pub fn default_patterns(
 ) -> Vec<String> {
   let mut patterns = Vec::new();
   for exclusion in DefaultExclude::ALL {
-    if disabled.contains(&exclusion) {
+    if exclusion.is_optional() && disabled.contains(&exclusion) {
       continue;
     }
     match exclusion {
@@ -166,10 +174,13 @@ pub fn default_patterns(
         }
       }
       DefaultExclude::Destination => {
-        if let Some(destination) = destination
-          && sources.iter().any(|source| destination.starts_with(source))
-        {
-          patterns.push(destination.display().to_string());
+        if let Some(destination) = destination {
+          patterns.extend(
+            sources
+              .iter()
+              .filter_map(|source| destination_under(destination, source))
+              .map(|path| path.display().to_string()),
+          );
         }
       }
       _ => patterns.extend(exclusion.fixed_patterns().iter().map(|pattern| {
@@ -182,6 +193,16 @@ pub fn default_patterns(
   patterns.sort();
   patterns.dedup();
   patterns
+}
+
+/// The path restic meets `destination` at while it walks `source`, or `None`
+/// when the destination is outside. Links are resolved: a destination chosen
+/// through a link is still found in the folder that really holds it.
+fn destination_under(destination: &Path, source: &Path) -> Option<PathBuf> {
+  resolved(destination)
+    .strip_prefix(resolved(source))
+    .ok()
+    .map(|inner| source.join(inner))
 }
 
 /// A set of patterns compiled for matching paths during the size estimate.
@@ -368,5 +389,37 @@ mod tests {
     assert!(patterns.contains(&"/home/u/backups".to_owned()));
     assert!(patterns.contains(&"node_modules".to_owned()));
     assert!(!patterns.contains(&"target".to_owned()), "disabled");
+  }
+
+  #[test]
+  fn the_destination_is_excluded_even_when_a_preset_disables_it() {
+    let home = Path::new("/home/u");
+    let patterns = default_patterns(
+      &[DefaultExclude::Destination],
+      home,
+      &[home.to_path_buf()],
+      Some(Path::new("/home/u/backups")),
+      &MountTable::default(),
+    );
+    assert!(patterns.contains(&"/home/u/backups".to_owned()));
+    assert!(!DefaultExclude::Destination.is_optional());
+    assert!(DefaultExclude::Cache.is_optional());
+  }
+
+  #[test]
+  fn a_destination_reached_through_a_link_is_excluded_where_it_really_is() {
+    let root = tempfile::tempdir().expect("temporary directory");
+    let home = root.path().join("home");
+    std::fs::create_dir_all(home.join("backups")).expect("backups");
+    let link = root.path().join("link");
+    std::os::unix::fs::symlink(home.join("backups"), &link).expect("link");
+    let patterns = default_patterns(
+      &[],
+      &home,
+      std::slice::from_ref(&home),
+      Some(&link),
+      &MountTable::default(),
+    );
+    assert!(patterns.contains(&home.join("backups").display().to_string()));
   }
 }

@@ -17,6 +17,7 @@ use argvus_backup_core::job::{Job, Poll};
 use argvus_backup_core::paths::{display_path, expand_user_path};
 use argvus_backup_core::preset::{Preset, PresetEntry, PresetId, Schedule, Source};
 use argvus_backup_core::restic::{ForgetPlan, Node, Progress, Snapshot};
+use argvus_backup_core::review::{DestinationReview, SizeMeter};
 use argvus_backup_core::secret::Password;
 use argvus_backup_core::tasks::{Task, TaskKind, TaskOutput};
 use argvus_backup_core::{Engine, Error, format};
@@ -218,9 +219,16 @@ impl RestoreBrowser {
 pub enum ConfirmPurpose {
   DeletePreset(Preset),
   Import(Preset),
-  CreateRepository { preset: Preset, password: Password },
-  OverwriteOriginal { include: Vec<String> },
+  CreateRepository {
+    preset: Preset,
+    password: Password,
+  },
+  OverwriteOriginal {
+    include: Vec<String>,
+  },
   Forget(Preset),
+  /// The destination was reviewed: size, free space and disk.
+  UseDestination(DestinationReview),
   CancelTask,
   QuitWhileRunning,
   DiscardEditor,
@@ -301,6 +309,8 @@ pub struct App {
   pub overview: Option<PresetStatus>,
   pub repository: RepositoryState,
   pub storage: Option<Storage>,
+  /// Sizes of the presets, measured in the background.
+  pub sizes: SizeMeter,
   pub warnings: Vec<DestinationWarning>,
   pub history: Vec<RunRecord>,
   pub editor: Option<PresetEditor>,
@@ -328,6 +338,7 @@ impl App {
       overview: None,
       repository: RepositoryState::NoDestination,
       storage: None,
+      sizes: SizeMeter::default(),
       warnings: Vec::new(),
       history: Vec::new(),
       editor: None,
@@ -372,6 +383,17 @@ impl App {
       self.overview = Some(self.engine.preset_status(entry, &history));
     }
     self.history = history.all(HISTORY_LIMIT);
+    self.measure_size();
+  }
+
+  /// Measures the selected preset in the background. A running task has the
+  /// disk for itself; measuring goes on when it ends.
+  fn measure_size(&mut self) {
+    if self.running.is_none()
+      && let Some(entry) = self.presets.get(self.selected)
+    {
+      self.sizes.measure(&self.engine, &entry.preset);
+    }
   }
 
   /// The preset the overview, the restore page and the repository actions use.
@@ -553,6 +575,19 @@ impl App {
           ],
         ),
       ));
+    }
+    let last_bytes = self
+      .overview
+      .as_ref()
+      .and_then(|status| status.last_success.as_ref())
+      .map(|record| record.bytes_processed);
+    if let Some(size) = self.sizes.line(texts, &preset.id, self.storage, last_bytes) {
+      let tone = if size.too_small {
+        Tone::Warning
+      } else {
+        Tone::Normal
+      };
+      rows.push(Row::info(self.tr("editor.estimate"), size.text).tone(tone));
     }
     rows.push(Row::section(self.tr("overview.actions")));
     for (action, label, detail) in [
@@ -916,6 +951,13 @@ impl App {
     );
     rows.push(Row::section(self.tr("editor.default_excludes")));
     for exclusion in DefaultExclude::ALL {
+      if !exclusion.is_optional() {
+        rows.push(Row::info(
+          self.tr(&format!("exclude.{}", exclusion.key())),
+          self.tr("exclude.destination_always"),
+        ));
+        continue;
+      }
       let enabled = !preset.disabled_default_excludes.contains(&exclusion);
       rows.push(
         Row::action(
@@ -1785,6 +1827,9 @@ impl App {
         self.start_restore(include, RestoreTarget::Original)
       }
       ConfirmPurpose::Forget(preset) => self.start(Task::Forget { preset }),
+      ConfirmPurpose::UseDestination(review) => {
+        self.change_preset(|preset| preset.destination = Some(review.destination));
+      }
       ConfirmPurpose::CancelTask => {
         if let Some(running) = &self.running {
           running.job.cancel();
@@ -1965,10 +2010,10 @@ impl App {
           return self.fail_text(self.tr("error.destination_invalid"));
         }
         let destination = self.engine.local_destination(path);
-        self.change_preset(|preset| preset.destination = Some(destination));
+        self.review_destination(destination);
       }
       EditPurpose::SftpDestination => match Destination::parse_sftp(&text) {
-        Ok(destination) => self.change_preset(|preset| preset.destination = Some(destination)),
+        Ok(destination) => self.review_destination(destination),
         Err(problem) => self.fail(&Error::Destination(problem)),
       },
       EditPurpose::AddSource => match Source::parse(&text) {
@@ -2029,11 +2074,21 @@ impl App {
           return;
         };
         // The last step before `restic init`: the user must acknowledge that
-        // a lost password cannot be recovered. Cancel has the focus.
+        // a lost password cannot be recovered, and that a backup on the same
+        // disk does not survive it. Cancel has the focus.
+        let mut message = self.tr("repository.password_warning");
+        if self
+          .engine
+          .destination_warnings(&preset)
+          .contains(&DestinationWarning::SameDisk)
+        {
+          message.push_str("\n\n");
+          message.push_str(&self.tr("warning.same_disk"));
+        }
         self.confirm(
           ConfirmPurpose::CreateRepository { preset, password },
           "repository.create",
-          self.tr("repository.password_warning"),
+          message,
           "repository.understood",
           true,
         );
@@ -2071,6 +2126,7 @@ impl App {
     }
     let kind = task.kind();
     self.status = None;
+    self.sizes.cancel();
     self.running = Some(Running {
       kind,
       progress: None,
@@ -2081,7 +2137,7 @@ impl App {
   /// Polls the running task. Returns whether the screen changed.
   pub fn tick(&mut self) -> bool {
     let Some(running) = &mut self.running else {
-      return false;
+      return self.sizes.poll();
     };
     match running.job.poll() {
       Poll::Running(Some(progress)) => {
@@ -2093,6 +2149,7 @@ impl App {
         let kind = running.kind;
         self.running = None;
         self.finished(kind, result);
+        self.measure_size();
         true
       }
       Poll::Gone => {
@@ -2151,6 +2208,7 @@ impl App {
         self.status = Some(StatusLine { text, is_error });
         if matches!(kind, TaskKind::Backup | TaskKind::Forget) {
           self.restore.loaded_for = None;
+          self.sizes.forget(&record.preset);
         }
         self.refresh();
       }
@@ -2172,12 +2230,48 @@ impl App {
           editor.estimate = Some(estimate);
         }
       }
+      TaskOutput::DestinationReview(review) => self.confirm_destination(review),
       TaskOutput::ForgetPlan(plan) => self.confirm_forget(plan),
       TaskOutput::RepositoryReady => {
         self.say(self.tr("repository.ready_message"));
         self.refresh();
       }
     }
+  }
+
+  /// Measures the preset against a destination the user just chose; the
+  /// destination is used only after [`Self::confirm_destination`].
+  fn review_destination(&mut self, destination: Destination) {
+    let Some(mut preset) = self.working_preset() else {
+      return;
+    };
+    preset.destination = Some(destination);
+    self.start(Task::ReviewDestination { preset });
+  }
+
+  /// Shows the size, the free space and the risks of a chosen destination.
+  /// Cancel has the focus when there is a risk.
+  fn confirm_destination(&mut self, review: DestinationReview) {
+    if self
+      .working_preset()
+      .is_none_or(|preset| preset.id != review.preset)
+    {
+      // The user went on to another preset while this one was measured.
+      return;
+    }
+    let mut state = ConfirmState::new();
+    if !review.is_risky() {
+      // `Up` moves the focus to the confirm row.
+      state.handle(KeyCode::Up);
+    }
+    self.overlay = Some(Overlay::Confirm {
+      title: self.tr("destination.review_title"),
+      message: review.message(self.engine.texts()),
+      confirm: self.tr("destination.review_confirm"),
+      danger: review.is_risky(),
+      state,
+      purpose: ConfirmPurpose::UseDestination(review),
+    });
   }
 
   fn confirm_forget(&mut self, plan: ForgetPlan) {

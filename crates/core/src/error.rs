@@ -32,6 +32,8 @@ pub enum Error {
   NoDestination(String),
   #[error(transparent)]
   Destination(#[from] DestinationProblem),
+  #[error("the destination {} is a backed-up folder or holds one", .0.display())]
+  DestinationInSource(PathBuf),
   #[error("the preset {0:?} has no existing folder or file to back up")]
   NothingToBackUp(String),
   #[error("another operation is using the repository {0}")]
@@ -80,6 +82,7 @@ impl Error {
       Self::NoDestination(_) => "error.no_destination",
       Self::Destination(DestinationProblem::Offline { .. }) => "error.destination_offline",
       Self::Destination(_) => "error.destination_invalid",
+      Self::DestinationInSource(_) => "error.destination_in_source",
       Self::NothingToBackUp(_) => "error.nothing_to_back_up",
       Self::RepositoryBusy(_) => "error.repository_busy",
       Self::RepositoryMissing(_) => "error.repository_missing",

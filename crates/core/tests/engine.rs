@@ -3,6 +3,7 @@
 
 use argvus_backup_core::destination::{Destination, SystemProbe};
 use argvus_backup_core::engine::{BackupOptions, RepositoryState, RestoreTarget};
+use argvus_backup_core::exclude::Pattern;
 use argvus_backup_core::history::{Outcome, RunKind};
 use argvus_backup_core::job::{CancelToken, Job};
 use argvus_backup_core::lock::RepositoryLock;
@@ -10,6 +11,7 @@ use argvus_backup_core::mounts::MountTable;
 use argvus_backup_core::paths::Paths;
 use argvus_backup_core::preset::{Preset, Source};
 use argvus_backup_core::process::{FakeRunner, FakeScript};
+use argvus_backup_core::review::SizeMeter;
 use argvus_backup_core::secret::{MemorySecrets, Password, SecretStore};
 use argvus_backup_core::texts::Texts;
 use argvus_backup_core::{Engine, Error};
@@ -355,4 +357,90 @@ fn a_restore_goes_to_a_new_empty_folder_by_default() {
     &mut |_| {},
   );
   assert!(matches!(result, Err(Error::TargetNotEmpty(_))));
+}
+
+#[test]
+fn a_destination_over_the_sources_is_refused_before_restic_runs() {
+  let sandbox = Sandbox::new();
+  let runner = Arc::new(FakeRunner::new([]));
+  let home = sandbox.paths.home().to_path_buf();
+  for path in [home.clone(), home.join("Documents")] {
+    let secrets = Arc::new(MemorySecrets::with(&path.display().to_string(), "pw"));
+    let engine = sandbox.engine(Arc::clone(&runner), secrets);
+    let mut preset = sandbox.preset();
+    preset.destination = Some(Destination::Local {
+      path,
+      filesystem_uuid: None,
+    });
+    let cancel = CancelToken::default();
+    let refused = |result: Result<(), Error>| {
+      assert!(
+        matches!(result, Err(Error::DestinationInSource(_))),
+        "{result:?}"
+      );
+    };
+    refused(engine.save_preset(&preset));
+    refused(engine.create_repository(&preset, &Password::new("pw"), true));
+    refused(engine.review_destination(&preset, &cancel).map(drop));
+    refused(
+      engine
+        .run_backup(&preset, BackupOptions::default(), &cancel, &mut |_| {})
+        .map(drop),
+    );
+    assert!(
+      engine.repository(&preset).is_ok(),
+      "an older repository can still be read and restored"
+    );
+  }
+  assert!(runner.calls().is_empty());
+}
+
+#[test]
+fn a_destination_inside_a_source_is_accepted_and_excluded() {
+  let sandbox = Sandbox::new();
+  let runner = Arc::new(FakeRunner::new([]));
+  let engine = sandbox.engine(Arc::clone(&runner), sandbox.secrets());
+  let inner = sandbox.paths.home().join("Documents/backup");
+  std::fs::create_dir(&inner).expect("destination");
+  std::fs::write(inner.join("pack"), vec![0_u8; 4096]).expect("repository data");
+  let mut preset = sandbox.preset();
+  preset.destination = Some(Destination::Local {
+    path: inner,
+    filesystem_uuid: None,
+  });
+  let review = engine
+    .review_destination(&preset, &CancelToken::default())
+    .expect("review");
+  assert_eq!(review.estimate.files, 1, "the repository is not measured");
+  assert_eq!(review.estimate.bytes, 5);
+  assert!(review.free.is_some_and(|free| free > 0));
+  assert!(!review.same_disk, "no disk is known to the fake probe");
+}
+
+#[test]
+fn the_meter_measures_once_and_again_when_the_files_change() {
+  let sandbox = Sandbox::new();
+  let engine = sandbox.engine(Arc::new(FakeRunner::new([])), sandbox.secrets());
+  let mut preset = sandbox.preset();
+  let mut meter = SizeMeter::default();
+  let wait = |meter: &mut SizeMeter| {
+    while !meter.poll() {
+      std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+  };
+  meter.measure(&engine, &preset);
+  assert!(meter.is_measuring());
+  wait(&mut meter);
+  assert_eq!(meter.get(&preset.id).expect("size").bytes, 5);
+  meter.measure(&engine, &preset);
+  assert!(!meter.is_measuring(), "the same files are not walked again");
+  preset.exclude = vec![Pattern::new("*.txt").expect("pattern")];
+  meter.measure(&engine, &preset);
+  assert_eq!(meter.get(&preset.id), None, "the old size is not shown");
+  wait(&mut meter);
+  assert_eq!(meter.get(&preset.id).expect("size").bytes, 0);
+  meter.forget(&preset.id);
+  meter.measure(&engine, &preset);
+  meter.cancel();
+  assert!(!meter.is_measuring());
 }

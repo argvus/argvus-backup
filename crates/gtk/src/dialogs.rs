@@ -26,6 +26,28 @@ pub fn confirm(
   );
 }
 
+/// Shows what a choice means before it is made. Cancel has the focus when
+/// `risky`; otherwise the confirm button has it.
+pub fn review(
+  parent: &gtk::Window,
+  texts: &Texts,
+  title: &str,
+  message: &str,
+  confirm: &str,
+  risky: bool,
+  confirmed: impl FnOnce() + 'static,
+) {
+  let default = (!risky).then_some(0);
+  ask(
+    parent,
+    texts,
+    (title, message),
+    &[confirm.to_owned()],
+    default,
+    move |_| confirmed(),
+  );
+}
+
 /// Asks to pick one of `options`; Cancel is last and has the focus.
 /// `chosen` gets the index of the option.
 pub fn choose(
@@ -34,6 +56,19 @@ pub fn choose(
   title: &str,
   message: &str,
   options: &[String],
+  chosen: impl FnOnce(usize) + 'static,
+) {
+  ask(parent, texts, (title, message), options, None, chosen);
+}
+
+/// The dialog behind the others: `default` is the focused option, `None` for
+/// Cancel.
+fn ask(
+  parent: &gtk::Window,
+  texts: &Texts,
+  (title, message): (&str, &str),
+  options: &[String],
+  default: Option<i32>,
   chosen: impl FnOnce(usize) + 'static,
 ) {
   let mut buttons: Vec<String> = options.to_vec();
@@ -45,7 +80,7 @@ pub fn choose(
     .detail(message)
     .buttons(buttons.iter().map(String::as_str).collect::<Vec<_>>())
     .cancel_button(cancel)
-    .default_button(cancel)
+    .default_button(default.unwrap_or(cancel))
     .build();
   dialog.choose(Some(parent), gio::Cancellable::NONE, move |result| {
     if let Ok(index) = result

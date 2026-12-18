@@ -352,7 +352,13 @@ impl Preset {
 
   /// The preset as TOML, as written to its file and to exports.
   pub fn to_toml(&self) -> Result<String> {
-    toml::to_string(self).map_err(|error| Error::Preset {
+    // An exclusion that cannot be turned off is not written back: an older
+    // file that disabled it is cleaned on its next save or export.
+    let mut preset = self.clone();
+    preset
+      .disabled_default_excludes
+      .retain(|exclusion| exclusion.is_optional());
+    toml::to_string(&preset).map_err(|error| Error::Preset {
       path: None,
       detail: error.to_string(),
     })
@@ -837,6 +843,20 @@ mod tests {
     let text = preset.to_toml().expect("toml");
     assert!(text.contains("include = [\"xdg:pictures\", \"~/Music\"]"));
     assert_eq!(Preset::from_toml(&text).expect("parse"), preset);
+  }
+
+  #[test]
+  fn an_older_file_that_disabled_the_destination_exclusion_still_loads() {
+    let mut preset = sample();
+    preset.disabled_default_excludes = vec![DefaultExclude::Destination, DefaultExclude::Target];
+    let older = toml::to_string(&preset).expect("toml");
+    let loaded = Preset::from_toml(&older).expect("an older file loads");
+    let saved = loaded.to_toml().expect("toml");
+    assert!(
+      saved.contains("disabled_default_excludes = [\"target\"]"),
+      "{saved}"
+    );
+    assert!(!saved.contains("\"destination\""), "{saved}");
   }
 
   #[test]
