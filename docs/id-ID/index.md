@@ -40,7 +40,7 @@ Di editor profil, Anda mengatur:
 - **Pengecualian bawaan**: sakelar untuk pengecualian yang dijelaskan di bawah.
 - **Tujuan**, **Jadwal**, dan **Retensi**.
 
-Pengecualian bawaan adalah: `~/.cache`, tempat sampah desktop, folder `node_modules`, folder `target` Rust, pustaka game Steam (`steamapps`), mount FUSE seperti drive ARGVUS Connect, dan tujuan cadangan itu sendiri bila berada di dalam folder yang dicadangkan. Setiap pengecualian dapat dimatikan untuk satu profil. Editor mengukur ukuran profil saat Anda memintanya (Enter di antarmuka terminal), sehingga Anda tahu apa yang akan dibaca oleh satu kali jalan.
+Pengecualian bawaan adalah: `~/.cache`, tempat sampah desktop, folder `node_modules`, folder `target` Rust, pustaka game Steam (`steamapps`), mount FUSE seperti drive ARGVUS Connect, dan tujuan cadangan itu sendiri bila berada di dalam folder yang dicadangkan. Setiap pengecualian, kecuali tujuan cadangan itu sendiri, dapat dimatikan untuk satu profil; tujuan selalu dikecualikan agar repositori tidak mencadangkan dirinya sendiri. Editor mengukur ukuran profil saat Anda memintanya (Enter di antarmuka terminal), sehingga Anda tahu apa yang akan dibaca oleh satu kali jalan.
 
 ## Tujuan
 
@@ -50,6 +50,10 @@ Tujuan sebuah profil menyimpan repositori restic. Ada dua jenis:
 - **Server (SFTP)**: `pengguna@server:/folder`, atau `pengguna@server:2222:/folder` dengan port. ARGVUS Backup menjalankan `ssh` dalam mode batch, yang tidak pernah mengajukan pertanyaan. Kunci SSH harus sudah dimuat di `ssh-agent` sebelumnya, dan kunci host server harus sudah dikenal. Jika tidak, jalan langsung gagal.
 
 Jika sumber dan tujuan berada di disk yang sama, ARGVUS Backup memberi peringatan, karena salinan di disk itu ikut hilang bersama aslinya jika disk rusak.
+
+Sebelum tujuan dipakai, ARGVUS Backup mengukur profil (pengukuran dapat dibatalkan) dan menampilkan perkiraan ukuran serta jumlah berkas cadangan pertama, ruang kosong di tujuan, dan peringatan apa pun: saat cadangan pertama tidak muat, dan saat tujuan berada di disk yang sama dengan berkas yang dilindunginya. Peringatan disk yang sama diulang saat repositori dibuat, dan `run` di baris perintah hanya mencetaknya, sehingga cadangan terjadwal tetap berjalan. Ruang kosong pada server SFTP atau disk yang tidak terhubung tidak diketahui. Tujuan hanya dipakai setelah Anda memilih **Gunakan tujuan ini**; saat ada peringatan, fokus ada pada **Batal**. Ukuran itu perkiraan maksimum untuk cadangan pertama; cadangan berikutnya hanya menyimpan perubahan.
+
+Tujuan lokal yang merupakan salah satu folder yang dicadangkan, atau berisi salah satunya, ditolak saat profil disimpan, repositori dibuat, dan cadangan dijalankan. Repositori yang sudah berada di tempat seperti itu tetap dapat dibaca dan dipulihkan.
 
 ## Kata sandi repositori
 
@@ -131,7 +135,7 @@ Setiap cadangan dan pemulihan dicatat, apa pun hasilnya. Riwayat disimpan di `$X
 
 ## Jendela
 
-Jendela memiliki lima halaman: **Ikhtisar**, **Profil**, **Pulihkan**, **Riwayat**, dan **Pengaturan**. Ikhtisar menampilkan profil yang dipilih dengan tujuannya, status repositorinya, cadangan terakhir, cadangan berikutnya, dan ruang penyimpanan yang digunakan.
+Jendela memiliki lima halaman: **Ikhtisar**, **Profil**, **Pulihkan**, **Riwayat**, dan **Pengaturan**. Ikhtisar menampilkan profil yang dipilih dengan tujuannya, status repositorinya, cadangan terakhir, cadangan berikutnya, dan ruang penyimpanan yang digunakan. Baris **Perkiraan ukuran** pada ikhtisar diukur di latar belakang dan menampilkan ruang kosong di tujuan; sebelum cadangan pertama yang berhasil, baris ini memperingatkan jika ukuran tidak muat. Saat diukur, baris ini menampilkan **Mengukur…** atau ukuran cadangan terakhir yang berhasil. Profil tanpa tujuan juga menampilkannya, untuk membantu memilih disk.
 
 | Tombol | Aksi |
 |---|---|
@@ -225,7 +229,7 @@ Repositori itu sendiri berada di tempat yang Anda pilih: folder, disk eksternal,
 | `argvus-backup run PROFIL [--dry-run]` | Cadangkan profil sekarang; `--dry-run` tidak menyimpan apa pun |
 | `argvus-backup snapshots PROFIL [--json]` | Daftar snapshot sebuah profil, yang terbaru lebih dulu |
 | `argvus-backup restore SNAPSHOT --target FOLDER [--preset PROFIL] [--include JALUR]... [--yes]` | Pulihkan snapshot, atau bagiannya, ke sebuah folder |
-| `argvus-backup status [--json] [--notify]` | Tampilkan cadangan terakhir tiap profil; `--notify` mengirim notifikasi untuk setiap cadangan yang terlambat |
+| `argvus-backup status [--json] [--notify]` | Tampilkan cadangan terakhir tiap profil; `--notify` mengirim notifikasi untuk setiap cadangan yang terlambat; `--json` menambahkan kolom `estimated_bytes` pada setiap profil, yaitu ukuran berkas yang dibaca oleh cadangan terakhir yang berhasil, atau `null` |
 
 `PROFIL` adalah ID profil atau namanya. `SNAPSHOT` adalah ID, ID pendek, atau `latest`. `--json` mencetak informasi yang sama sebagai JSON, untuk skrip.
 
@@ -249,3 +253,4 @@ Paket ini bergantung pada `restic`, `dbus`, `gtk4`, `gtk4-layer-shell`, `glib2`,
 - **Jalan ditolak karena repositori sibuk**: cadangan, pemulihan, atau jalan retensi lain sedang memakai repositori. Tunggu sampai selesai.
 - **SFTP langsung gagal**: pastikan kunci SSH sudah dimuat di `ssh-agent`, dan hubungkan sekali dengan `ssh pengguna@server` untuk menerima kunci host server.
 - **Tidak ada notifikasi**: periksa pengaturan **Notifikasi**, dan pastikan layanan notifikasi berjalan di sesi Anda.
+- **"Tujuan adalah salah satu folder yang dicadangkan, atau berisi salah satunya"**: pilih folder di luarnya. Profil tidak dapat disimpan, dan tidak ada repositori yang dibuat atau dicadangkan, sebelum Anda melakukannya.

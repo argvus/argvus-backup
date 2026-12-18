@@ -11,7 +11,11 @@ This file is generated from Conventional Commits with git-cliff (`make changelog
 ### Added
 
 - Backups with restic as the engine: the encryption and the deduplication are restic's, and ARGVUS Backup has no format of its own.
-- Five built-in presets (Full HOME, Essentials, Settings, Development, Keys and access) and saved presets, with included sources, exclusions and switchable default exclusions.
+- Five built-in presets (Full HOME, Essentials, Settings, Development, Keys and access) and saved presets, with included sources, exclusions and default exclusions; all of them can be switched off except the backup destination, which is always excluded, also when it is reached through a symbolic link.
+- Destination review: before a destination is used, the preset is measured (cancellable) and the estimated size of the first backup, its number of files and the free space at the destination are shown, with warnings when the first backup does not fit or when the destination is on the same disk as the files. The destination is used only after "Use this destination".
+- Overview "Estimated size" line, measured in the background, with the free space at the destination and a warning before the first successful backup when the size does not fit.
+- `argvus-backup status --json` has an `estimated_bytes` field: the size read by the last successful backup, or `null`.
+- A local destination that is one of the folders to back up, or contains one, is refused when saving a preset, creating a repository and running a backup. Repositories already in such a place can still be read and restored.
 - Destinations: a local folder, an external disk (an unplugged disk is detected and never initialized) and SFTP, which runs ssh in batch mode.
 - The repository password is kept only in the Secret Service keyring and passed to restic through its environment; it never appears in a preset, the configuration, the history, a log or a command line.
 - Restore that browses snapshots and files, restores into a new folder by default, and asks first, with Cancel focused, before it overwrites the original files.

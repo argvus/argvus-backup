@@ -40,7 +40,7 @@ No editor de perfis define:
 - **Exclusões predefinidas**: interruptores para as exclusões descritas abaixo.
 - **Destino**, **Agendamento** e **Retenção**.
 
-As exclusões predefinidas são: `~/.cache`, o lixo do ambiente de trabalho, as pastas `node_modules`, as pastas `target` do Rust, as bibliotecas de jogos do Steam (`steamapps`), os pontos de montagem FUSE como a unidade do ARGVUS Connect, e o próprio destino da cópia quando está dentro de uma pasta copiada. Cada uma pode ser desativada para um único perfil. O editor mede o tamanho de um perfil quando o pede (Enter na interface de terminal), para ver o que uma execução vai ler.
+As exclusões predefinidas são: `~/.cache`, o lixo do ambiente de trabalho, as pastas `node_modules`, as pastas `target` do Rust, as bibliotecas de jogos do Steam (`steamapps`), os pontos de montagem FUSE como a unidade do ARGVUS Connect, e o próprio destino da cópia quando está dentro de uma pasta copiada. Cada uma, exceto o próprio destino das cópias, pode ser desativada para um único perfil; o destino fica sempre excluído, para que um repositório nunca copie a si próprio. O editor mede o tamanho de um perfil quando o pede (Enter na interface de terminal), para ver o que uma execução vai ler.
 
 ## Destinos
 
@@ -50,6 +50,10 @@ O destino de um perfil contém um repositório restic. Há dois tipos:
 - **Servidor (SFTP)**: `utilizador@servidor:/pasta`, ou `utilizador@servidor:2222:/pasta` com porta. O ARGVUS Backup executa o `ssh` em modo batch, que nunca faz perguntas. A chave SSH tem de estar carregada antecipadamente no `ssh-agent`, e a chave do anfitrião do servidor já tem de ser conhecida. Caso contrário, a execução falha de imediato.
 
 Quando as origens e o destino estão no mesmo disco, o ARGVUS Backup avisa, porque uma cópia nesse disco perde-se junto com o original se o disco avariar.
+
+Antes de usar um destino, o ARGVUS Backup mede o perfil (a medição pode ser cancelada) e mostra o tamanho estimado e o número de ficheiros da primeira cópia, o espaço livre no destino e os avisos. Avisa quando a primeira cópia não cabe e quando o destino está no mesmo disco que os ficheiros. O aviso do mesmo disco repete-se ao criar um repositório, e o `run` na linha de comandos apenas o mostra, para que as cópias agendadas continuem a funcionar. O espaço livre de um servidor SFTP ou de um disco não ligado é desconhecido. O destino só é usado depois de escolher **Usar este destino**; quando há um aviso, o foco fica em **Cancelar**. O tamanho é uma estimativa máxima para a primeira cópia; as seguintes guardam apenas o que mudou.
+
+Um destino local que é uma das pastas a copiar, ou que contém uma delas, é recusado ao guardar o perfil, ao criar o repositório e ao executar uma cópia. Um repositório que já esteja num lugar assim ainda pode ser lido e restaurado.
 
 ## Palavra-passe do repositório
 
@@ -131,7 +135,7 @@ Cada cópia e cada restauração fica registada, seja qual for o resultado. O hi
 
 ## Janela
 
-A janela tem cinco páginas: **Visão geral**, **Perfis**, **Restaurar**, **Histórico** e **Definições**. A visão geral mostra o perfil selecionado com o seu destino, o estado do repositório, a última cópia, a próxima cópia e o armazenamento utilizado.
+A janela tem cinco páginas: **Visão geral**, **Perfis**, **Restaurar**, **Histórico** e **Definições**. A visão geral mostra o perfil selecionado com o seu destino, o estado do repositório, a última cópia, a próxima cópia e o armazenamento utilizado. A linha **Tamanho estimado** do resumo é medida em segundo plano e mostra o espaço livre no destino; antes da primeira cópia bem-sucedida, avisa se o tamanho não cabe. Durante a medição, mostra **A medir…** ou o tamanho da última cópia bem-sucedida. Um perfil sem destino também a mostra, para ajudar a escolher um disco.
 
 | Tecla | Ação |
 |---|---|
@@ -225,7 +229,7 @@ O próprio repositório está onde o escolheu: uma pasta, um disco externo ou um
 | `argvus-backup run PERFIL [--dry-run]` | Faz a cópia de um perfil agora; `--dry-run` não guarda nada |
 | `argvus-backup snapshots PERFIL [--json]` | Lista os snapshots de um perfil, do mais recente para o mais antigo |
 | `argvus-backup restore SNAPSHOT --target PASTA [--preset PERFIL] [--include CAMINHO]... [--yes]` | Restaura um snapshot, ou uma parte, para uma pasta |
-| `argvus-backup status [--json] [--notify]` | Mostra a última cópia de cada perfil; `--notify` envia uma notificação por cada cópia atrasada |
+| `argvus-backup status [--json] [--notify]` | Mostra a última cópia de cada perfil; `--notify` envia uma notificação por cada cópia atrasada; `--json` acrescenta a cada perfil o campo `estimated_bytes`, o tamanho lido pela última cópia bem-sucedida, ou `null` |
 
 `PERFIL` é o id do perfil ou o seu nome. `SNAPSHOT` é um id, um id curto ou `latest`. `--json` imprime a mesma informação em JSON, para scripts.
 
@@ -249,3 +253,4 @@ Depende de `restic`, `dbus`, `gtk4`, `gtk4-layer-shell`, `glib2` e `hicolor-icon
 - **Uma execução é recusada porque o repositório está ocupado**: outra cópia, restauração ou execução de retenção está a usar o repositório. Aguarde que termine.
 - **O SFTP falha de imediato**: confirme que a chave SSH está carregada no `ssh-agent`, e ligue-se uma vez com `ssh utilizador@servidor` para aceitar a chave do anfitrião do servidor.
 - **Sem notificações**: verifique a definição **Notificações**, e se um serviço de notificações está em execução na sua sessão.
+- **"O destino é uma das pastas a copiar, ou contém uma delas"**: escolha uma pasta fora delas. O perfil não pode ser guardado, e nenhum repositório é criado ou copiado, até que o faça.

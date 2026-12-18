@@ -40,7 +40,7 @@ In the preset editor you set:
 - **Default exclusions**: switches for the exclusions listed below.
 - **Destination**, **Schedule** and **Retention**.
 
-The default exclusions are: `~/.cache`, the desktop trash, `node_modules` folders, Rust `target` folders, Steam game libraries (`steamapps`), FUSE mounts such as the ARGVUS Connect drive, and the backup destination itself when it sits inside a backed-up folder. Each one can be switched off for a single preset. The editor measures the size of a preset when you ask it to (Enter in the terminal interface), so you can see what a run will read.
+The default exclusions are: `~/.cache`, the desktop trash, `node_modules` folders, Rust `target` folders, Steam game libraries (`steamapps`), FUSE mounts such as the ARGVUS Connect drive, and the backup destination itself when it sits inside a backed-up folder. Each one except the backup destination can be switched off for a single preset; the destination is always excluded, so a repository never backs itself up. The editor measures the size of a preset when you ask it to (Enter in the terminal interface), so you can see what a run will read.
 
 ## Destinations
 
@@ -50,6 +50,10 @@ A preset's destination holds a restic repository. There are two kinds:
 - **Server (SFTP)**: `user@server:/folder`, or `user@server:2222:/folder` with a port. ARGVUS Backup runs `ssh` in batch mode, which never asks a question. The SSH key must be loaded in `ssh-agent` beforehand, and the server's host key must already be known. Otherwise the run fails at once.
 
 When the sources and the destination are on the same disk, ARGVUS Backup warns you, because a copy on that disk is lost together with the original if the disk fails.
+
+Before a destination is used, ARGVUS Backup measures the preset (the measurement can be cancelled) and shows the estimated size and number of files of the first backup, the free space at the destination and any warnings. It warns when the first backup does not fit, and when the destination is on the same disk as the files. The same-disk warning is repeated when you create a repository, and `run` on the command line only prints it, so scheduled backups keep working. The free space of an SFTP server, or of a disk that is not connected, is unknown. The destination is used only after you choose **Use this destination**; while a warning is shown, **Cancel** has the focus. The size is an upper estimate for the first backup; later backups store only what changed.
+
+A local destination that is one of the folders to back up, or contains one, is refused when you save the preset, create the repository and run a backup. A repository already in such a place can still be read and restored.
 
 ## Repository password
 
@@ -131,7 +135,7 @@ Every backup and restore is recorded, whatever its result. The history is kept i
 
 ## Window
 
-The window has five pages: **Overview**, **Presets**, **Restore**, **History** and **Settings**. The Overview shows the selected preset with its destination, the state of its repository, its last backup, its next backup and the storage used.
+The window has five pages: **Overview**, **Presets**, **Restore**, **History** and **Settings**. The Overview shows the selected preset with its destination, the state of its repository, its last backup, its next backup and the storage used. Its **Estimated size** line is measured in the background and shows the free space at the destination; before the first successful backup it warns when the size does not fit. While the size is measured it shows **Measuring…**, or the size of the last successful backup. A preset without a destination also shows it, to help you choose a disk.
 
 | Key | Action |
 |---|---|
@@ -225,7 +229,7 @@ The repository itself is where you chose it: a folder, an external disk or a ser
 | `argvus-backup run PRESET [--dry-run]` | Back up a preset now; `--dry-run` stores nothing |
 | `argvus-backup snapshots PRESET [--json]` | List the snapshots of a preset, newest first |
 | `argvus-backup restore SNAPSHOT --target FOLDER [--preset PRESET] [--include PATH]... [--yes]` | Restore a snapshot, or part of it, into a folder |
-| `argvus-backup status [--json] [--notify]` | Show the last backup of each preset; `--notify` sends a notification for each overdue backup |
+| `argvus-backup status [--json] [--notify]` | Show the last backup of each preset; `--notify` sends a notification for each overdue backup; `--json` gives each preset an `estimated_bytes` field, the size read by its last successful backup, or `null` |
 
 `PRESET` is the preset id or its name. `SNAPSHOT` is an id, a short id or `latest`. `--json` prints the same information as JSON, for scripts.
 
@@ -249,3 +253,4 @@ It depends on `restic`, `dbus`, `gtk4`, `gtk4-layer-shell`, `glib2` and `hicolor
 - **A run is refused because the repository is busy**: another backup, restore or retention run is using the repository. Wait for it to finish.
 - **SFTP fails at once**: check that the SSH key is loaded in `ssh-agent`, and connect once with `ssh user@server` to accept the server's host key.
 - **No notifications**: check the **Notifications** setting, and that a notification daemon runs in your session.
+- **"The destination is one of the folders to back up, or contains one"**: choose a folder outside them. The preset cannot be saved, and no repository is created or backed up, until you do.

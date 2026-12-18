@@ -10,7 +10,7 @@ ARGVUS Backup is an independent project. It works without the ARGVUS desktop. Wh
 
 ## Features
 
-- Five built-in presets (Full HOME, Essentials, Settings, Development, Keys and access) and your own presets, with included sources, exclusions and switchable default exclusions.
+- Five built-in presets (Full HOME, Essentials, Settings, Development, Keys and access) and your own presets, with included sources, exclusions and default exclusions (all of them can be switched off except the backup destination, which is always excluded).
 - Destinations: a local folder, an external disk (an unplugged disk is detected and never initialized) and SFTP.
 - The repository password is kept only in the Secret Service keyring and is passed to restic through its environment.
 - Restore browses snapshots and files and restores into a new folder by default; overwriting the originals asks first, with **Cancel** focused.

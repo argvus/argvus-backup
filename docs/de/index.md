@@ -40,7 +40,7 @@ Im Profil-Editor legst du fest:
 - **Standardausschlüsse**: Schalter für die unten aufgeführten Ausschlüsse.
 - **Ziel**, **Zeitplan** und **Aufbewahrung**.
 
-Die Standardausschlüsse sind: `~/.cache`, der Papierkorb des Desktops, `node_modules`-Ordner, Rust-`target`-Ordner, Steam-Spielbibliotheken (`steamapps`), FUSE-Einhängungen wie das Laufwerk von ARGVUS Connect und das Sicherungsziel selbst, wenn es in einem gesicherten Ordner liegt. Jeder lässt sich für ein einzelnes Profil abschalten. Der Editor misst die Größe eines Profils, wenn du es verlangst (Enter in der Terminal-Oberfläche), damit du siehst, was ein Lauf lesen wird.
+Die Standardausschlüsse sind: `~/.cache`, der Papierkorb des Desktops, `node_modules`-Ordner, Rust-`target`-Ordner, Steam-Spielbibliotheken (`steamapps`), FUSE-Einhängungen wie das Laufwerk von ARGVUS Connect und das Sicherungsziel selbst, wenn es in einem gesicherten Ordner liegt. Jeder außer dem Sicherungsziel selbst lässt sich für ein einzelnes Profil abschalten; das Ziel ist immer ausgeschlossen, damit sich ein Repository nie selbst sichert. Der Editor misst die Größe eines Profils, wenn du es verlangst (Enter in der Terminal-Oberfläche), damit du siehst, was ein Lauf lesen wird.
 
 ## Ziele
 
@@ -50,6 +50,10 @@ Das Ziel eines Profils enthält ein restic-Repository. Es gibt zwei Arten:
 - **Server (SFTP)**: `benutzer@server:/ordner`, oder `benutzer@server:2222:/ordner` mit Port. ARGVUS Backup startet `ssh` im Batch-Modus, der nie eine Rückfrage stellt. Der SSH-Schlüssel muss vorher im `ssh-agent` geladen sein, und der Host-Schlüssel des Servers muss bereits bekannt sein. Andernfalls schlägt der Lauf sofort fehl.
 
 Liegen die Quellen und das Ziel auf derselben Platte, warnt ARGVUS Backup, denn eine Kopie auf dieser Platte geht zusammen mit dem Original verloren, wenn die Platte ausfällt.
+
+Bevor ein Ziel verwendet wird, misst ARGVUS Backup das Profil (das Messen lässt sich abbrechen) und zeigt die geschätzte Größe und Dateizahl der ersten Sicherung, den freien Speicher am Ziel und alle Warnungen. Es warnt, wenn die erste Sicherung nicht passt, und wenn das Ziel auf demselben Datenträger liegt wie die Dateien. Die Warnung zum selben Datenträger wird beim Anlegen eines Repositorys wiederholt; `run` in der Befehlszeile gibt sie nur aus, damit geplante Sicherungen weiterlaufen. Der freie Speicher eines SFTP-Servers oder eines nicht verbundenen Datenträgers ist unbekannt. Das Ziel wird erst verwendet, nachdem du **Dieses Ziel verwenden** gewählt hast; wird eine Warnung angezeigt, hat **Abbrechen** den Fokus. Die Größe ist eine obere Schätzung für die erste Sicherung; spätere speichern nur die Änderungen.
+
+Ein lokales Ziel, das einer der zu sichernden Ordner ist oder einen davon enthält, wird beim Speichern des Profils, beim Anlegen des Repositorys und beim Starten einer Sicherung abgelehnt. Ein Repository, das bereits an einer solchen Stelle liegt, lässt sich weiterhin lesen und wiederherstellen.
 
 ## Repository-Passwort
 
@@ -131,7 +135,7 @@ Jede Sicherung und Wiederherstellung wird festgehalten, unabhängig vom Ergebnis
 
 ## Fenster
 
-Das Fenster hat fünf Seiten: **Übersicht**, **Profile**, **Wiederherstellen**, **Verlauf** und **Einstellungen**. Die Übersicht zeigt das gewählte Profil mit seinem Ziel, dem Zustand seines Repositorys, der letzten Sicherung, der nächsten Sicherung und dem belegten Speicher.
+Das Fenster hat fünf Seiten: **Übersicht**, **Profile**, **Wiederherstellen**, **Verlauf** und **Einstellungen**. Die Übersicht zeigt das gewählte Profil mit seinem Ziel, dem Zustand seines Repositorys, der letzten Sicherung, der nächsten Sicherung und dem belegten Speicher. Die Zeile **Geschätzte Größe** der Übersicht wird im Hintergrund gemessen und zeigt den freien Speicher am Ziel; vor der ersten erfolgreichen Sicherung warnt sie, wenn die Größe nicht passt. Während gemessen wird, zeigt sie **Wird gemessen…** oder die Größe der letzten erfolgreichen Sicherung. Auch ein Profil ohne Ziel zeigt sie, damit du einen Datenträger auswählen kannst.
 
 | Taste | Aktion |
 |---|---|
@@ -225,7 +229,7 @@ Das Repository selbst liegt dort, wo du es gewählt hast: in einem Ordner, auf e
 | `argvus-backup run PROFIL [--dry-run]` | Profil jetzt sichern; `--dry-run` speichert nichts |
 | `argvus-backup snapshots PROFIL [--json]` | Snapshots eines Profils auflisten, neueste zuerst |
 | `argvus-backup restore SNAPSHOT --target ORDNER [--preset PROFIL] [--include PFAD]... [--yes]` | Snapshot oder einen Teil davon in einen Ordner wiederherstellen |
-| `argvus-backup status [--json] [--notify]` | Letzte Sicherung jedes Profils anzeigen; `--notify` sendet für jede überfällige Sicherung eine Benachrichtigung |
+| `argvus-backup status [--json] [--notify]` | Letzte Sicherung jedes Profils anzeigen; `--notify` sendet für jede überfällige Sicherung eine Benachrichtigung; mit `--json` erhält jedes Profil das Feld `estimated_bytes`, die Größe der Dateien, die die letzte erfolgreiche Sicherung gelesen hat, oder `null` |
 
 `PROFIL` ist die Profil-ID oder ihr Name. `SNAPSHOT` ist eine ID, eine Kurz-ID oder `latest`. `--json` gibt dieselben Angaben als JSON aus, für Skripte.
 
@@ -249,3 +253,4 @@ Es hängt von `restic`, `dbus`, `gtk4`, `gtk4-layer-shell`, `glib2` und `hicolor
 - **Ein Lauf wird abgelehnt, weil das Repository belegt ist**: Ein anderer Sicherungs-, Wiederherstellungs- oder Aufbewahrungslauf nutzt das Repository. Warte, bis er fertig ist.
 - **SFTP schlägt sofort fehl**: Prüfe, dass der SSH-Schlüssel im `ssh-agent` geladen ist, und verbinde dich einmal mit `ssh benutzer@server`, um den Host-Schlüssel des Servers zu akzeptieren.
 - **Keine Benachrichtigungen**: Prüfe die Einstellung **Benachrichtigungen** und ob in deiner Sitzung ein Benachrichtigungsdienst läuft.
+- **"Das Ziel ist einer der zu sichernden Ordner oder enthält einen davon"**: Wähle einen Ordner außerhalb davon. Das Profil lässt sich nicht speichern, und es wird kein Repository angelegt oder gesichert, bis du das tust.

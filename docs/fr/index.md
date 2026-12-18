@@ -40,7 +40,7 @@ Dans l'éditeur de profil, vous réglez :
 - **Exclusions par défaut** : interrupteurs pour les exclusions décrites ci-dessous.
 - **Destination**, **Planification** et **Conservation**.
 
-Les exclusions par défaut sont : `~/.cache`, la corbeille du bureau, les dossiers `node_modules`, les dossiers `target` de Rust, les bibliothèques de jeux Steam (`steamapps`), les montages FUSE comme le lecteur d'ARGVUS Connect, et la destination elle-même lorsqu'elle se trouve dans un dossier sauvegardé. Chacune peut être désactivée pour un seul profil. L'éditeur mesure la taille d'un profil lorsque vous le demandez (Entrée dans l'interface terminal), afin de voir ce qu'une exécution lira.
+Les exclusions par défaut sont : `~/.cache`, la corbeille du bureau, les dossiers `node_modules`, les dossiers `target` de Rust, les bibliothèques de jeux Steam (`steamapps`), les montages FUSE comme le lecteur d'ARGVUS Connect, et la destination elle-même lorsqu'elle se trouve dans un dossier sauvegardé. Chacune, sauf la destination des sauvegardes elle-même, peut être désactivée pour un seul profil ; la destination est toujours exclue, pour qu’un dépôt ne se sauvegarde jamais lui-même. L'éditeur mesure la taille d'un profil lorsque vous le demandez (Entrée dans l'interface terminal), afin de voir ce qu'une exécution lira.
 
 ## Destinations
 
@@ -50,6 +50,10 @@ La destination d'un profil contient un dépôt restic. Il existe deux types :
 - **Serveur (SFTP)** : `utilisateur@serveur:/dossier`, ou `utilisateur@serveur:2222:/dossier` avec un port. ARGVUS Backup lance `ssh` en mode batch, qui ne pose jamais de question. La clé SSH doit être chargée à l'avance dans `ssh-agent`, et la clé d'hôte du serveur doit déjà être connue. Sinon, l'exécution échoue immédiatement.
 
 Lorsque les sources et la destination sont sur le même disque, ARGVUS Backup vous en avertit, car une copie sur ce disque est perdue avec l'original si le disque tombe en panne.
+
+Avant d’utiliser une destination, ARGVUS Backup mesure le profil (la mesure peut être annulée) et affiche la taille estimée et le nombre de fichiers de la première sauvegarde, l’espace libre sur la destination et les avertissements. Il avertit lorsque la première sauvegarde ne tient pas, et lorsque la destination est sur le même disque que les fichiers. L’avertissement du même disque est répété lors de la création d’un dépôt ; la commande `run` ne fait que l’afficher, afin que les sauvegardes planifiées continuent de fonctionner. L’espace libre d’un serveur SFTP ou d’un disque non connecté est inconnu. La destination n’est utilisée qu’après avoir choisi **Utiliser cette destination** ; lorsqu’un avertissement est affiché, **Annuler** a le focus. La taille est une estimation haute de la première sauvegarde ; les suivantes ne stockent que les changements.
+
+Une destination locale qui est l’un des dossiers à sauvegarder, ou qui en contient un, est refusée lors de l’enregistrement du profil, de la création du dépôt et du lancement d’une sauvegarde. Un dépôt déjà situé à un tel endroit peut toujours être lu et restauré.
 
 ## Mot de passe du dépôt
 
@@ -131,7 +135,7 @@ Chaque sauvegarde et chaque restauration est enregistrée, quel que soit son ré
 
 ## Fenêtre
 
-La fenêtre compte cinq pages : **Vue d'ensemble**, **Profils**, **Restaurer**, **Historique** et **Réglages**. La vue d'ensemble affiche le profil sélectionné avec sa destination, l'état de son dépôt, sa dernière sauvegarde, sa prochaine sauvegarde et l'espace utilisé.
+La fenêtre compte cinq pages : **Vue d'ensemble**, **Profils**, **Restaurer**, **Historique** et **Réglages**. La vue d'ensemble affiche le profil sélectionné avec sa destination, l'état de son dépôt, sa dernière sauvegarde, sa prochaine sauvegarde et l'espace utilisé. La ligne **Taille estimée** de la vue d’ensemble est mesurée en arrière-plan et affiche l’espace libre sur la destination ; avant la première sauvegarde réussie, elle avertit si la taille ne tient pas. Pendant la mesure, elle affiche **Mesure en cours…** ou la taille de la dernière sauvegarde réussie. Un profil sans destination l’affiche aussi, pour aider à choisir un disque.
 
 | Touche | Action |
 |---|---|
@@ -225,7 +229,7 @@ Le dépôt lui-même se trouve là où vous l'avez choisi : un dossier, un disqu
 | `argvus-backup run PROFIL [--dry-run]` | Sauvegarde un profil maintenant ; `--dry-run` n'enregistre rien |
 | `argvus-backup snapshots PROFIL [--json]` | Liste les instantanés d'un profil, du plus récent au plus ancien |
 | `argvus-backup restore INSTANTANÉ --target DOSSIER [--preset PROFIL] [--include CHEMIN]... [--yes]` | Restaure un instantané, ou une partie, dans un dossier |
-| `argvus-backup status [--json] [--notify]` | Affiche la dernière sauvegarde de chaque profil ; `--notify` envoie une notification pour chaque sauvegarde en retard |
+| `argvus-backup status [--json] [--notify]` | Affiche la dernière sauvegarde de chaque profil ; `--notify` envoie une notification pour chaque sauvegarde en retard; `--json` ajoute à chaque profil le champ `estimated_bytes`, la taille lue par sa dernière sauvegarde réussie, ou `null` |
 
 `PROFIL` est l'identifiant du profil ou son nom. `INSTANTANÉ` est un identifiant, un identifiant court ou `latest`. `--json` affiche les mêmes informations au format JSON, pour les scripts.
 
@@ -249,3 +253,4 @@ Il dépend de `restic`, `dbus`, `gtk4`, `gtk4-layer-shell`, `glib2` et `hicolor-
 - **Une exécution est refusée parce que le dépôt est occupé** : une autre sauvegarde, restauration ou conservation utilise le dépôt. Attendez qu'elle se termine.
 - **SFTP échoue immédiatement** : vérifiez que la clé SSH est chargée dans `ssh-agent`, et connectez-vous une fois avec `ssh utilisateur@serveur` pour accepter la clé d'hôte du serveur.
 - **Pas de notifications** : vérifiez le réglage **Notifications**, et qu'un service de notifications tourne dans votre session.
+- **« La destination est l’un des dossiers à sauvegarder, ou en contient un »** : choisissez un dossier en dehors. Le profil ne peut pas être enregistré, et aucun dépôt n’est créé ni sauvegardé, tant que vous ne l’avez pas fait.

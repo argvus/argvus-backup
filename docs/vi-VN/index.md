@@ -40,7 +40,7 @@ Trong trình chỉnh sửa hồ sơ, bạn thiết lập:
 - **Loại trừ mặc định**: công tắc cho các mục loại trừ được mô tả bên dưới.
 - **Đích**, **Lịch** và **Lưu giữ**.
 
-Các mục loại trừ mặc định gồm: `~/.cache`, thùng rác của máy tính, các thư mục `node_modules`, các thư mục `target` của Rust, thư viện trò chơi Steam (`steamapps`), các điểm gắn kết FUSE như ổ ARGVUS Connect, và chính đích sao lưu khi nó nằm trong một thư mục được sao lưu. Mỗi mục có thể tắt riêng cho từng hồ sơ. Trình chỉnh sửa đo kích thước một hồ sơ khi bạn yêu cầu (Enter trong giao diện terminal), để bạn biết một lần chạy sẽ đọc những gì.
+Các mục loại trừ mặc định gồm: `~/.cache`, thùng rác của máy tính, các thư mục `node_modules`, các thư mục `target` của Rust, thư viện trò chơi Steam (`steamapps`), các điểm gắn kết FUSE như ổ ARGVUS Connect, và chính đích sao lưu khi nó nằm trong một thư mục được sao lưu. Mỗi mục, trừ chính đích sao lưu, có thể tắt riêng cho từng hồ sơ; đích luôn bị loại trừ để kho không tự sao lưu chính nó. Trình chỉnh sửa đo kích thước một hồ sơ khi bạn yêu cầu (Enter trong giao diện terminal), để bạn biết một lần chạy sẽ đọc những gì.
 
 ## Đích
 
@@ -50,6 +50,10 @@ Các mục loại trừ mặc định gồm: `~/.cache`, thùng rác của máy 
 - **Máy chủ (SFTP)**: `người-dùng@máy-chủ:/thư-mục`, hoặc `người-dùng@máy-chủ:2222:/thư-mục` có cổng. ARGVUS Backup chạy `ssh` ở chế độ hàng loạt, chế độ này không bao giờ hỏi. Khóa SSH phải được nạp sẵn vào `ssh-agent`, và khóa máy chủ phải đã được biết trước. Nếu không, lần chạy thất bại ngay lập tức.
 
 Khi nguồn và đích nằm trên cùng một ổ đĩa, ARGVUS Backup cảnh báo, vì bản sao trên ổ đó sẽ mất cùng với bản gốc nếu ổ đĩa hỏng.
+
+Trước khi dùng một đích, ARGVUS Backup đo hồ sơ (có thể hủy phép đo) và hiển thị kích thước ước tính cùng số tệp của lần sao lưu đầu tiên, dung lượng trống ở đích và các cảnh báo. Nó cảnh báo khi lần sao lưu đầu tiên không đủ chỗ, và khi đích nằm trên cùng ổ đĩa với các tệp. Cảnh báo cùng ổ đĩa được lặp lại khi bạn tạo kho, còn `run` trên dòng lệnh chỉ in cảnh báo đó, nên các lần sao lưu theo lịch vẫn chạy. Dung lượng trống của máy chủ SFTP hoặc của ổ đĩa không kết nối là không biết được. Đích chỉ được dùng sau khi bạn chọn **Dùng đích này**; khi có cảnh báo, tiêu điểm nằm ở **Hủy**. Kích thước là ước tính tối đa cho lần sao lưu đầu tiên; các lần sau chỉ lưu phần thay đổi.
+
+Một đích cục bộ là một trong các thư mục cần sao lưu, hoặc chứa một thư mục đó, sẽ bị từ chối khi bạn lưu hồ sơ, tạo kho và chạy sao lưu. Kho đã nằm ở vị trí như vậy vẫn có thể đọc và khôi phục.
 
 ## Mật khẩu kho
 
@@ -131,7 +135,7 @@ Mọi bản sao lưu và khôi phục đều được ghi lại, bất kể kế
 
 ## Cửa sổ
 
-Cửa sổ có năm trang: **Tổng quan**, **Hồ sơ**, **Khôi phục**, **Lịch sử** và **Cài đặt**. Trang Tổng quan hiển thị hồ sơ được chọn cùng đích, trạng thái kho, lần sao lưu gần nhất, lần sao lưu tiếp theo và dung lượng đang dùng.
+Cửa sổ có năm trang: **Tổng quan**, **Hồ sơ**, **Khôi phục**, **Lịch sử** và **Cài đặt**. Trang Tổng quan hiển thị hồ sơ được chọn cùng đích, trạng thái kho, lần sao lưu gần nhất, lần sao lưu tiếp theo và dung lượng đang dùng. Dòng **Kích thước ước tính** trong Tổng quan được đo ở nền và hiển thị dung lượng trống ở đích; trước lần sao lưu thành công đầu tiên, nó cảnh báo nếu kích thước không đủ chỗ. Khi đang đo, dòng hiển thị **Đang đo…** hoặc kích thước của lần sao lưu thành công gần nhất. Hồ sơ không có đích cũng hiển thị dòng này, để giúp bạn chọn ổ đĩa.
 
 | Phím | Hành động |
 |---|---|
@@ -225,7 +229,7 @@ Bản thân kho nằm ở nơi bạn đã chọn: một thư mục, một ổ đ
 | `argvus-backup run HỒ-SƠ [--dry-run]` | Sao lưu một hồ sơ ngay; `--dry-run` không lưu gì |
 | `argvus-backup snapshots HỒ-SƠ [--json]` | Liệt kê các ảnh chụp của một hồ sơ, mới nhất trước |
 | `argvus-backup restore ẢNH-CHỤP --target THƯ-MỤC [--preset HỒ-SƠ] [--include ĐƯỜNG-DẪN]... [--yes]` | Khôi phục một ảnh chụp, hoặc một phần của nó, vào một thư mục |
-| `argvus-backup status [--json] [--notify]` | Hiển thị lần sao lưu gần nhất của mỗi hồ sơ; `--notify` gửi một thông báo cho mỗi bản sao lưu quá hạn |
+| `argvus-backup status [--json] [--notify]` | Hiển thị lần sao lưu gần nhất của mỗi hồ sơ; `--notify` gửi một thông báo cho mỗi bản sao lưu quá hạn; `--json` thêm cho mỗi hồ sơ trường `estimated_bytes`, là kích thước mà lần sao lưu thành công gần nhất đã đọc, hoặc `null` |
 
 `HỒ-SƠ` là mã định danh hoặc tên của hồ sơ. `ẢNH-CHỤP` là mã định danh, mã định danh ngắn hoặc `latest`. `--json` in cùng thông tin dưới dạng JSON, dành cho tập lệnh.
 
@@ -249,3 +253,4 @@ Gói phụ thuộc vào `restic`, `dbus`, `gtk4`, `gtk4-layer-shell`, `glib2` v�
 - **Lần chạy bị từ chối vì kho đang bận**: một bản sao lưu, khôi phục hoặc lưu giữ khác đang dùng kho. Hãy đợi nó kết thúc.
 - **SFTP thất bại ngay**: kiểm tra khóa SSH đã được nạp vào `ssh-agent`, và kết nối một lần bằng `ssh người-dùng@máy-chủ` để chấp nhận khóa máy chủ.
 - **Không có thông báo**: kiểm tra cài đặt **Thông báo**, và xem có dịch vụ thông báo nào đang chạy trong phiên làm việc của bạn không.
+- **"Đích là một trong các thư mục cần sao lưu, hoặc chứa một thư mục đó"**: hãy chọn thư mục bên ngoài. Hồ sơ không thể lưu, và không có kho nào được tạo hoặc sao lưu, cho đến khi bạn làm vậy.

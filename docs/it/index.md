@@ -40,7 +40,7 @@ Nell'editor dei profili imposti:
 - **Esclusioni predefinite**: interruttori per le esclusioni elencate sotto.
 - **Destinazione**, **Pianificazione** e **Conservazione**.
 
-Le esclusioni predefinite sono: `~/.cache`, il cestino del desktop, le cartelle `node_modules`, le cartelle `target` di Rust, le librerie di giochi Steam (`steamapps`), i mount FUSE come il disco di ARGVUS Connect, e la destinazione stessa quando si trova in una cartella sottoposta a backup. Ognuna si può disattivare per un singolo profilo. L'editor misura la dimensione di un profilo quando lo chiedi (Invio nell'interfaccia da terminale), così vedi cosa leggerà un'esecuzione.
+Le esclusioni predefinite sono: `~/.cache`, il cestino del desktop, le cartelle `node_modules`, le cartelle `target` di Rust, le librerie di giochi Steam (`steamapps`), i mount FUSE come il disco di ARGVUS Connect, e la destinazione stessa quando si trova in una cartella sottoposta a backup. Ognuna, tranne la destinazione stessa dei backup, si può disattivare per un singolo profilo; la destinazione è sempre esclusa, così un repository non fa il backup di sé stesso. L'editor misura la dimensione di un profilo quando lo chiedi (Invio nell'interfaccia da terminale), così vedi cosa leggerà un'esecuzione.
 
 ## Destinazioni
 
@@ -50,6 +50,10 @@ La destinazione di un profilo contiene un repository restic. Ce ne sono due tipi
 - **Server (SFTP)**: `utente@server:/cartella`, oppure `utente@server:2222:/cartella` con una porta. ARGVUS Backup avvia `ssh` in modalità batch, che non fa mai domande. La chiave SSH deve essere caricata in anticipo in `ssh-agent`, e la chiave host del server deve essere già nota. Altrimenti l'esecuzione fallisce subito.
 
 Quando le sorgenti e la destinazione si trovano sullo stesso disco, ARGVUS Backup lo segnala, perché una copia su quel disco va persa insieme all'originale se il disco si guasta.
+
+Prima di usare una destinazione, ARGVUS Backup misura il profilo (la misurazione si può annullare) e mostra la dimensione stimata e il numero di file del primo backup, lo spazio libero nella destinazione e gli avvisi. Avvisa quando il primo backup non ci sta, e quando la destinazione si trova sullo stesso disco dei file. L’avviso sullo stesso disco viene ripetuto quando crei un repository, e `run` da riga di comando lo mostra soltanto, così i backup programmati continuano a funzionare. Lo spazio libero di un server SFTP o di un disco non collegato non è noto. La destinazione viene usata solo dopo che scegli **Usa questa destinazione**; quando c’è un avviso, il focus è su **Annulla**. La dimensione è una stima massima per il primo backup; i successivi salvano solo le modifiche.
+
+Una destinazione locale che è una delle cartelle da copiare, o ne contiene una, viene rifiutata quando salvi il profilo, crei il repository ed esegui un backup. Un repository già presente in un posto del genere può comunque essere letto e ripristinato.
 
 ## Password del repository
 
@@ -131,7 +135,7 @@ Ogni backup e ogni ripristino viene registrato, qualunque sia il suo esito. La c
 
 ## Finestra
 
-La finestra ha cinque pagine: **Panoramica**, **Profili**, **Ripristina**, **Cronologia** e **Impostazioni**. La panoramica mostra il profilo selezionato con la sua destinazione, lo stato del suo repository, l'ultimo backup, il prossimo backup e lo spazio usato.
+La finestra ha cinque pagine: **Panoramica**, **Profili**, **Ripristina**, **Cronologia** e **Impostazioni**. La panoramica mostra il profilo selezionato con la sua destinazione, lo stato del suo repository, l'ultimo backup, il prossimo backup e lo spazio usato. La riga **Dimensione stimata** della panoramica viene misurata in background e mostra lo spazio libero nella destinazione; prima del primo backup riuscito avvisa se la dimensione non ci sta. Durante la misurazione mostra **Misurazione…** oppure la dimensione dell’ultimo backup riuscito. La mostra anche un profilo senza destinazione, per aiutarti a scegliere un disco.
 
 | Tasto | Azione |
 |---|---|
@@ -225,7 +229,7 @@ Il repository vero e proprio si trova dove l'hai scelto: una cartella, un disco 
 | `argvus-backup run PROFILO [--dry-run]` | Esegue ora il backup di un profilo; `--dry-run` non salva nulla |
 | `argvus-backup snapshots PROFILO [--json]` | Elenca gli snapshot di un profilo, dal più recente |
 | `argvus-backup restore SNAPSHOT --target CARTELLA [--preset PROFILO] [--include PERCORSO]... [--yes]` | Ripristina uno snapshot, o una sua parte, in una cartella |
-| `argvus-backup status [--json] [--notify]` | Mostra l'ultimo backup di ogni profilo; `--notify` invia una notifica per ogni backup in ritardo |
+| `argvus-backup status [--json] [--notify]` | Mostra l'ultimo backup di ogni profilo; `--notify` invia una notifica per ogni backup in ritardo; `--json` aggiunge a ogni profilo il campo `estimated_bytes`, cioè la dimensione letta dall’ultimo backup riuscito, oppure `null` |
 
 `PROFILO` è l'id del profilo o il suo nome. `SNAPSHOT` è un id, un id breve o `latest`. `--json` stampa le stesse informazioni in JSON, per gli script.
 
@@ -249,3 +253,4 @@ Dipende da `restic`, `dbus`, `gtk4`, `gtk4-layer-shell`, `glib2` e `hicolor-icon
 - **Un'esecuzione viene rifiutata perché il repository è occupato**: un altro backup, ripristino o esecuzione di conservazione sta usando il repository. Attendi che termini.
 - **SFTP fallisce subito**: verifica che la chiave SSH sia caricata in `ssh-agent`, e collegati una volta con `ssh utente@server` per accettare la chiave host del server.
 - **Nessuna notifica**: controlla l'impostazione **Notifiche** e che un servizio di notifiche sia in esecuzione nella tua sessione.
+- **"La destinazione è una delle cartelle da copiare, o ne contiene una"**: scegli una cartella esterna. Il profilo non può essere salvato, né viene creato o sottoposto a backup un repository, finché non lo fai.

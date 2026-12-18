@@ -40,7 +40,7 @@ Profil düzenleyicisinde şunları ayarlarsınız:
 - **Varsayılan dışlamalar**: aşağıda listelenen dışlamaların anahtarları.
 - **Hedef**, **Zamanlama** ve **Saklama**.
 
-Varsayılan dışlamalar şunlardır: `~/.cache`, masaüstü çöp kutusu, `node_modules` klasörleri, Rust `target` klasörleri, Steam oyun kitaplıkları (`steamapps`), ARGVUS Connect sürücüsü gibi FUSE bağlamaları ve hedefin kendisi, yedeklenen bir klasörün içindeyse. Her biri tek bir profil için kapatılabilir. Düzenleyici, istediğinizde profilin boyutunu ölçer (terminal arayüzünde Enter); böylece bir çalıştırmanın neleri okuyacağını görebilirsiniz.
+Varsayılan dışlamalar şunlardır: `~/.cache`, masaüstü çöp kutusu, `node_modules` klasörleri, Rust `target` klasörleri, Steam oyun kitaplıkları (`steamapps`), ARGVUS Connect sürücüsü gibi FUSE bağlamaları ve hedefin kendisi, yedeklenen bir klasörün içindeyse. Yedek hedefinin kendisi dışındaki her biri tek bir profil için kapatılabilir; hedef her zaman hariç tutulur, böylece bir depo kendi kendini yedeklemez. Düzenleyici, istediğinizde profilin boyutunu ölçer (terminal arayüzünde Enter); böylece bir çalıştırmanın neleri okuyacağını görebilirsiniz.
 
 ## Hedefler
 
@@ -50,6 +50,10 @@ Bir profilin hedefi bir restic deposu tutar. İki türü vardır:
 - **Sunucu (SFTP)**: `kullanıcı@sunucu:/klasör` ya da bağlantı noktalı `kullanıcı@sunucu:2222:/klasör`. ARGVUS Backup `ssh`'yi, hiçbir zaman soru sormayan toplu modda çalıştırır. SSH anahtarı önceden `ssh-agent` içinde yüklü olmalı ve sunucunun anahtar parmak izi daha önceden bilinmelidir. Aksi halde çalıştırma hemen başarısız olur.
 
 Kaynaklar ile hedef aynı diskteyse ARGVUS Backup uyarır; çünkü o diskteki bir kopya, disk arızalanırsa asıl veriyle birlikte kaybolur.
+
+Bir hedef kullanılmadan önce ARGVUS Backup profili ölçer (ölçüm iptal edilebilir) ve ilk yedeğin tahmini boyutunu, dosya sayısını, hedefteki boş alanı ve uyarıları gösterir. İlk yedek sığmadığında ve hedef, koruduğu dosyalarla aynı diskte olduğunda uyarır. Depo oluşturulurken aynı disk uyarısı yinelenir; komut satırındaki `run` ise yalnızca bunu yazdırır, böylece zamanlanmış yedekler çalışmaya devam eder. Bir SFTP sunucusunun veya bağlı olmayan bir diskin boş alanı bilinmez. Hedef, yalnızca **Bu hedefi kullan** seçildikten sonra kullanılır; uyarı gösterilirken odak **İptal** düğmesindedir. Boyut, ilk yedek için bir üst tahmindir; sonraki yedekler yalnızca değişenleri saklar.
+
+Yedeklenecek klasörlerden biri olan ya da birini içeren yerel bir hedef; profil kaydedilirken, depo oluşturulurken ve yedek çalıştırılırken reddedilir. Böyle bir yerde zaten bulunan depolar yine de okunabilir ve geri yüklenebilir.
 
 ## Depo parolası
 
@@ -131,7 +135,7 @@ Her yedek ve geri yükleme, sonucu ne olursa olsun kaydedilir. Geçmiş, `$XDG_S
 
 ## Pencere
 
-Pencerede beş sayfa vardır: **Genel Bakış**, **Profiller**, **Geri Yükle**, **Geçmiş** ve **Ayarlar**. Genel Bakış, seçili profili hedefi, deposunun durumu, son yedeği, sonraki yedeği ve kullanılan depolama alanını gösterir.
+Pencerede beş sayfa vardır: **Genel Bakış**, **Profiller**, **Geri Yükle**, **Geçmiş** ve **Ayarlar**. Genel Bakış, seçili profili hedefi, deposunun durumu, son yedeği, sonraki yedeği ve kullanılan depolama alanını gösterir. Genel bakıştaki **Tahmini boyut** satırı arka planda ölçülür ve hedefteki boş alanı gösterir; ilk başarılı yedekten önce boyut sığmıyorsa uyarır. Ölçüm sırasında **Ölçülüyor…** ya da son başarılı yedeğin boyutu gösterilir. Hedefi olmayan bir profil de bunu gösterir; böylece bir disk seçmek kolaylaşır.
 
 | Tuş | İşlem |
 |---|---|
@@ -225,7 +229,7 @@ Depo kendisi seçtiğiniz yerdedir: bir klasör, harici bir disk ya da bir sunuc
 | `argvus-backup run PROFİL [--dry-run]` | Bir profilin yedeğini şimdi al; `--dry-run` hiçbir şey kaydetmez |
 | `argvus-backup snapshots PROFİL [--json]` | Bir profilin anlık görüntülerini listele, en yenisi önce |
 | `argvus-backup restore ANLIK_GÖRÜNTÜ --target KLASÖR [--preset PROFİL] [--include YOL]... [--yes]` | Bir anlık görüntüyü ya da bir bölümünü bir klasöre geri yükle |
-| `argvus-backup status [--json] [--notify]` | Her profilin son yedeğini göster; `--notify` her gecikmiş yedek için bildirim gönderir |
+| `argvus-backup status [--json] [--notify]` | Her profilin son yedeğini göster; `--notify` her gecikmiş yedek için bildirim gönderir; `--json` her profile `estimated_bytes` alanını ekler; bu, son başarılı yedeğin okuduğu boyuttur, yoksa `null` |
 
 `PROFİL` profilin kimliği ya da adıdır. `ANLIK_GÖRÜNTÜ` bir kimlik, kısa kimlik ya da `latest` olabilir. `--json`, aynı bilgiyi JSON olarak yazdırır; betikler için.
 
@@ -249,3 +253,4 @@ Depo kendisi seçtiğiniz yerdedir: bir klasör, harici bir disk ya da bir sunuc
 - **Depo meşgul olduğu için çalıştırma reddedildi**: başka bir yedekleme, geri yükleme ya da saklama çalıştırması depoyu kullanıyor. Bitmesini bekleyin.
 - **SFTP hemen başarısız oluyor**: SSH anahtarının `ssh-agent` içinde yüklü olduğunu denetleyin ve sunucunun anahtar parmak izini kabul etmek için bir kez `ssh kullanıcı@sunucu` ile bağlanın.
 - **Bildirim gelmiyor**: **Bildirimler** ayarını denetleyin ve oturumunuzda bir bildirim hizmetinin çalıştığından emin olun.
+- **"Hedef, yedeklenecek klasörlerden biri ya da birini içeriyor"**: bunların dışında bir klasör seçin. Bunu yapana kadar profil kaydedilemez; depo oluşturulmaz ve yedek alınmaz.
