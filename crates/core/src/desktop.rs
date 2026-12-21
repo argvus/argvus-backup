@@ -15,9 +15,6 @@ use std::process::{Command, Stdio};
 /// JSON pointer of the preference in the ARGVUS configuration.
 pub const INTERFACE_POINTER: &str = "/appearance/application_interfaces/backup";
 
-/// Pointer of the ARGVUS window mode; `floating` allows no terminal applications.
-const WINDOW_MODE_POINTER: &str = "/hyprland/window_mode";
-
 /// The ARGVUS command line, found on `PATH`.
 const ARGVUS: &str = "argvus";
 
@@ -56,12 +53,6 @@ pub fn set_interface(interface: Interface) -> Result<()> {
   Err(Error::Desktop {
     detail: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
   })
-}
-
-/// Whether the ARGVUS window mode allows terminal applications. In the
-/// floating mode the ARGVUS applications open their window instead.
-pub fn allows_terminal_applications() -> bool {
-  effective_value(WINDOW_MODE_POINTER).as_deref() != Some("floating")
 }
 
 /// The value ARGVUS uses at `pointer` (defaults included), or `None` when

@@ -2,7 +2,6 @@
 
 use crate::{Command, interrupt};
 use argvus_backup_core::config::{Config, Interface};
-use argvus_backup_core::desktop;
 use argvus_backup_core::engine::{BackupOptions, RepositoryState, RestoreTarget};
 use argvus_backup_core::history::{Outcome, RunRecord};
 use argvus_backup_core::job::{Job, Poll};
@@ -42,21 +41,14 @@ fn has_display() -> bool {
 
 /// No flag given: the interface chosen in the ARGVUS Control Center, or in
 /// `config.toml` without ARGVUS; the window when there is a display, the TUI
-/// otherwise (SSH, text console). Like the other ARGVUS applications, the
-/// floating window mode of ARGVUS opens the window instead of the TUI.
+/// otherwise (SSH, text console).
 pub fn default_interface() -> ExitCode {
   let engine = match engine() {
     Ok(engine) => engine,
     Err(code) => return code,
   };
   let config = Config::load_with_desktop(&engine.paths().config_file());
-  let interface = match config.interface {
-    Interface::Tui if config.shares_interface() && !desktop::allows_terminal_applications() => {
-      Interface::Gui
-    }
-    interface => interface,
-  };
-  match interface {
+  match config.interface {
     Interface::Gui if has_display() => gui_with(engine),
     Interface::Gui | Interface::Tui => tui(),
   }
