@@ -190,7 +190,7 @@ Sin opciones, `argvus-backup` elige la interfaz en este orden:
 3. Sin ARGVUS, el ajuste `interface` de `config.toml` (`gui` o `tui`).
 4. La ventana, si hay pantalla disponible (`WAYLAND_DISPLAY` o `DISPLAY`); si no, la interfaz de terminal.
 
-Con ARGVUS instalado, la elección se comparte con el Centro de control, y la página **Ajustes** lo indica. Con ARGVUS en modo de ventanas flotantes, se abre la ventana en lugar de la interfaz de terminal. Cuando la interfaz de terminal se inicia fuera de un terminal, por ejemplo desde el menú de aplicaciones, ARGVUS Backup abre para ella una ventana de terminal mediante `argvus tui-terminal`; eso requiere el paquete `argvus`.
+Con ARGVUS instalado, la elección se comparte con el Centro de control, y la página **Ajustes** lo indica.  Cuando la interfaz de terminal se inicia fuera de un terminal, por ejemplo desde el menú de aplicaciones, ARGVUS Backup abre para ella una ventana de terminal mediante `argvus tui-terminal`; eso requiere el paquete `argvus`.
 
 ### Una ventana
 

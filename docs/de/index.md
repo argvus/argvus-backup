@@ -190,7 +190,7 @@ Ohne Option wählt `argvus-backup` die Oberfläche in dieser Reihenfolge:
 3. Ohne ARGVUS die Einstellung `interface` in `config.toml` (`gui` oder `tui`).
 4. Das Fenster, wenn eine Anzeige verfügbar ist (`WAYLAND_DISPLAY` oder `DISPLAY`), sonst die Terminal-Oberfläche.
 
-Mit installiertem ARGVUS wird die Wahl mit der Systemsteuerung geteilt, und die Seite **Einstellungen** zeigt das an. Im schwebenden Fenstermodus von ARGVUS öffnet sich das Fenster statt der Terminal-Oberfläche. Wird die Terminal-Oberfläche außerhalb eines Terminals gestartet, etwa aus dem Anwendungsmenü, öffnet ARGVUS Backup dafür ein Terminalfenster über `argvus tui-terminal`; das braucht das Paket `argvus`.
+Mit installiertem ARGVUS wird die Wahl mit der Systemsteuerung geteilt, und die Seite **Einstellungen** zeigt das an. Wird die Terminal-Oberfläche außerhalb eines Terminals gestartet, etwa aus dem Anwendungsmenü, öffnet ARGVUS Backup dafür ein Terminalfenster über `argvus tui-terminal`; das braucht das Paket `argvus`.
 
 ### Ein Fenster
 

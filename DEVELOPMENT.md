@@ -124,7 +124,7 @@ The interface strings are in `packaging/archlinux/src/usr/share/argvus/i18n/<loc
 - A scratch repository is a local folder: create a preset whose destination is that folder, then run it with `argvus-backup run <preset> --dry-run` before a real run.
 - The window needs a display (`WAYLAND_DISPLAY` or `DISPLAY`). `argvus-backup --gui` opens the window directly, whatever the `interface` setting says.
 - The terminal interface needs a real terminal, or it opens one through `argvus tui-terminal`.
-- The preference shared with ARGVUS is read and written in `crates/core/src/desktop.rs` through `argvus config get/set`, at the pointer `/appearance/application_interfaces/backup`. The ARGVUS window mode is read at `/hyprland/window_mode`. `Config::load_with_desktop` and `Config::toggle_interface` in `crates/core/src/config.rs` use it. Tests use `Config::default()`, which never calls `argvus`.
+- The preference shared with ARGVUS is read and written in `crates/core/src/desktop.rs` through `argvus config get/set`, at the pointer `/appearance/application_interfaces/backup`. The selected `gui` or `tui` interface applies in either ARGVUS window mode; the window mode does not override it. `Config::load_with_desktop` and `Config::toggle_interface` in `crates/core/src/config.rs` use it. Tests use `Config::default()`, which never calls `argvus`.
 - The quick overlay needs layer-shell to appear as an overlay; without it, the window is a normal small window.
 
 ## Changelog and release

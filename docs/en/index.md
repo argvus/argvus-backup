@@ -190,7 +190,7 @@ Without a flag, `argvus-backup` chooses the interface in this order:
 3. Without ARGVUS, the `interface` setting in `config.toml` (`gui` or `tui`).
 4. The window when a display is available (`WAYLAND_DISPLAY` or `DISPLAY`), otherwise the terminal interface.
 
-With ARGVUS installed, the choice is shared with the Control Center, and the **Settings** page says so. With ARGVUS in Floating Windows mode, the window opens instead of the terminal interface. When the terminal interface is started outside a terminal, for example from the application menu, ARGVUS Backup opens a terminal window for it through `argvus tui-terminal`; that needs the `argvus` package.
+With ARGVUS installed, the choice is shared with the Control Center, and the **Settings** page says so. The saved interface choice applies in both window modes. When the terminal interface is started outside a terminal, for example from the application menu, ARGVUS Backup opens a terminal window for it through `argvus tui-terminal`; that needs the `argvus` package.
 
 ### One window
 
