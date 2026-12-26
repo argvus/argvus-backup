@@ -235,6 +235,9 @@ dependencies = [
 [[package]]
 name = "argvus-loading-theme-core"
 version = "0.1.0"
+dependencies = [
+ "argvus-theme-core",
+]
 
 [[package]]
 name = "argvus-single-instance"
