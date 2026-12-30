@@ -29,7 +29,7 @@ makedepends=('cargo' 'pkgconf')
 options=('!debug')
 # The shared crates come from a fixed argvus commit, so a rebuild of the same
 # release reads the same sources. Update it together with Cargo.lock.
-_argvus_commit=967bed78cd83b20da52a4186b7e213f1df6b5a5c
+_argvus_commit=46dfdf11c6fd7949999864fb245954416752ed6f
 source=(
   "${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz"
   "argvus-${_argvus_commit}.tar.gz::https://github.com/argvus/argvus/archive/${_argvus_commit}.tar.gz"
