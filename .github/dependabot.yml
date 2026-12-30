@@ -1,4 +1,5 @@
 version: 2
+# No cargo entry: Cargo.toml uses crates from ../argvus, which Dependabot cannot fetch.
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -11,16 +12,4 @@ updates:
           - '*'
     commit-message:
       prefix: ci
-      include: scope
-  - package-ecosystem: cargo
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    groups:
-      cargo:
-        patterns:
-          - '*'
-    commit-message:
-      prefix: deps
       include: scope
