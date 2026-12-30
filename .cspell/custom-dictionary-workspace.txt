@@ -81,3 +81,4 @@ steamapps
 systemctl
 walkdir
 xdg
+libc
