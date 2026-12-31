@@ -1,0 +1,12 @@
+# The jobs are described in the included file. The GitHub counterparts are in
+# .github/workflows/.
+include:
+  - project: orbitbits/packaging
+    ref: main
+    file: /ci/gitlab/arch-package.yml
+    inputs:
+      pkgbuild_dir: packaging/archlinux/pkgbuilds/remote
+      packages: cargo gtk4 gtk4-layer-shell
+      validate_command: make check && make validate && make package
+      lint_with_namcap: true
+      argvus_checkout: true
