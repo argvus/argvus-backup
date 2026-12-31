@@ -82,3 +82,5 @@ systemctl
 walkdir
 xdg
 libc
+dbus
+sandboxed
