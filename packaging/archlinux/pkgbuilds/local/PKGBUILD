@@ -1,6 +1,6 @@
 # Maintainer: William C. Canin
 pkgname=argvus-backup
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="ARGVUS Backup: back up and restore your files with restic, with a GTK window and a TUI"
 arch=('x86_64')

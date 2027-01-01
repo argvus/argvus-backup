@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "GPL-3.0-only"
 rust-version = "1.100.1"
@@ -17,9 +17,9 @@ repository = "https://github.com/argvus/argvus-backup"
 description = "ARGVUS Backup: backups of your files with restic, with GTK 4 and terminal interfaces"
 
 [workspace.dependencies]
-argvus-backup-core = { version = "0.1.0", path = "crates/core" }
-argvus-backup-gtk = { version = "0.1.0", path = "crates/gtk" }
-argvus-backup-tui = { version = "0.1.0", path = "crates/tui" }
+argvus-backup-core = { version = "0.1.1", path = "crates/core" }
+argvus-backup-gtk = { version = "0.1.1", path = "crates/gtk" }
+argvus-backup-tui = { version = "0.1.1", path = "crates/tui" }
 # Shared ARGVUS crates, read from the `argvus` workspace next to this repository.
 # They are the only entries that point outside this repository: when the crates
 # are published, each line changes to a `version = "…"` requirement.

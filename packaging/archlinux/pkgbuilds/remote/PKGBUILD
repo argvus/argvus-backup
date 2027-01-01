@@ -1,6 +1,6 @@
 # Maintainer: William C. Canin
 pkgname=argvus-backup
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="ARGVUS Backup: back up and restore your files with restic, with a GTK window and a TUI"
 arch=('x86_64')
@@ -29,7 +29,7 @@ makedepends=('cargo' 'pkgconf')
 options=('!debug')
 # The shared crates come from a fixed argvus commit, so a rebuild of the same
 # release reads the same sources. Update it together with Cargo.lock.
-_argvus_commit=46dfdf11c6fd7949999864fb245954416752ed6f
+_argvus_commit=f48c3e7918d7987b28461f5c1980a9b4f03bc631
 source=(
   "${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz"
   "argvus-${_argvus_commit}.tar.gz::https://github.com/argvus/argvus/archive/${_argvus_commit}.tar.gz"
